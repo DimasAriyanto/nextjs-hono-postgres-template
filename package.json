@@ -4,14 +4,16 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build --turbopack",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --import tsx --import ./tests/setup-env.ts -e \"require('./tests/input-security.ts')\"",
+    "test:db": "node --import tsx --import ./tests/setup-env.ts -e \"require('./tests/ledger-ownership.ts')\"",
     "secret:generate": "npx tsx src/server/scripts/generate-secret.ts",
     "db:generate": "npx drizzle-kit generate",
     "db:migrate": "npx tsx src/server/databases/migrate.ts",
     "db:seed": "npx tsx src/server/databases/seed.ts",
-    "prepare": "husky"
+    "prepare": "husky || true"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx}": "eslint --fix"
