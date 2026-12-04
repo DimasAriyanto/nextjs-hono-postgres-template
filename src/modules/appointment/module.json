@@ -1,0 +1,8 @@
+{
+	"name": "appointment",
+	"description": "Hourly appointments per staff, room or field, with a daily schedule",
+	"dependsOn": ["customer", "product", "invoice"],
+	"schemas": ["server/schema"],
+	"routes": [{ "path": "/appointments", "file": "server/routes", "export": "appointmentsRoutes" }],
+	"pages": [{ "path": "(admin)/gundala-admin/d/appointment", "file": "pages/list" }]
+}
