@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useCustomers, useDeleteCustomer } from '@/modules/customer/ui/hooks/use-customer';
 import { useAuthContext } from '@/contexts/auth-context';
-import { toastDeleteError } from '@/libs/toast';
+import { toastMutationError } from '@/libs/toast';
 import type { TCustomer } from '@/modules/customer/contracts';
 import { createCustomerColumns } from './customer-columns';
 import { CustomerFormModal } from './customer-form-modal';
@@ -48,8 +48,8 @@ export function CustomerListWrapper() {
 		try {
 			await deleteMutation.mutateAsync(deleteTarget.id);
 			toast.success('Customer deleted');
-		} catch {
-			toastDeleteError('customer');
+		} catch (err) {
+			toastMutationError(err);
 		}
 	};
 

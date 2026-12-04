@@ -1,0 +1,178 @@
+import { ConflictError, NotFoundError, ValidationError } from '@/server/errors';
+import { settingService } from '@/server/services';
+import { blankToNull } from '@/libs/string';
+import { customerRepository } from '../../customer/server/repository';
+import { productRepository } from '../../product/server/repository';
+import { computeTotals, MAX_AMOUNT } from '../calc';
+import type { TInvoiceAction, TInvoiceRequest, TInvoiceStatus } from '../contracts';
+import { invoiceRepository } from './repository';
+
+const NOT_DRAFT = 'Only draft invoices can be changed';
+
+const ACTIONS: Record<Exclude<TInvoiceAction, 'issue'>, { from: TInvoiceStatus[]; to: TInvoiceStatus; error: string }> = {
+	pay: { from: ['issued'], to: 'paid', error: 'Only issued invoices can be marked as paid' },
+	unpay: { from: ['paid'], to: 'issued', error: 'Only paid invoices can be marked as unpaid' },
+	void: { from: ['issued'], to: 'void', error: 'Only issued, unpaid invoices can be voided' },
+};
+
+export class InvoiceService {
+	async getAllInvoices(options: { page: number; limit: number; search?: string; status?: TInvoiceStatus }) {
+		const { page, limit } = options;
+		const [invoices, total] = await Promise.all([invoiceRepository.findAll(options), invoiceRepository.count(options)]);
+
+		return { data: invoices, meta: { page, limit, total, pages: Math.ceil(total / limit) } };
+	}
+
+	async getInvoiceById(id: string) {
+		const invoice = await invoiceRepository.findById(id);
+
+		if (!invoice) {
+			throw new NotFoundError('Invoice');
+		}
+
+		return invoice;
+	}
+
+	getCustomerOptions() {
+		return invoiceRepository.findCustomerOptions();
+	}
+
+	getProductOptions() {
+		return invoiceRepository.findProductOptions();
+	}
+
+	async createInvoice(data: TInvoiceRequest & { created_by?: string }) {
+		const settings = await settingService.getSettings();
+		const { header, items } = await this.buildDraft(data, settings.currency);
+
+		const invoice = await invoiceRepository.create({ ...header, created_by: data.created_by }, items);
+
+		return this.getInvoiceById(invoice.id);
+	}
+
+	async updateInvoice(id: string, data: TInvoiceRequest & { updated_by?: string }) {
+		const existing = await this.getInvoiceById(id);
+		if (existing.status !== 'draft') {
+			throw new ConflictError(NOT_DRAFT);
+		}
+
+		const { header, items } = await this.buildDraft(data, existing.currency, existing.customer_id);
+
+		if (!(await invoiceRepository.updateDraft(id, { ...header, updated_by: data.updated_by }, items))) {
+			throw new ConflictError(NOT_DRAFT);
+		}
+
+		return this.getInvoiceById(id);
+	}
+
+	async deleteInvoice(id: string) {
+		await this.getInvoiceById(id);
+
+		if (!(await invoiceRepository.deleteDraft(id))) {
+			throw new ConflictError('Only draft invoices can be deleted. Void an issued invoice instead.');
+		}
+	}
+
+	async applyAction(id: string, action: TInvoiceAction, userId?: string) {
+		const existing = await this.getInvoiceById(id);
+
+		if (action === 'issue') {
+			// Take the customer details as they are at the moment of issuing
+			const customer = await this.requireCustomer(existing.customer_id);
+			const issued = await invoiceRepository.issue(id, { ...this.customerSnapshot(customer), updated_by: userId });
+			if (!issued) {
+				throw new ConflictError('Only draft invoices can be issued');
+			}
+		} else {
+			const { from, to, error } = ACTIONS[action];
+			const changed =
+				from.includes(existing.status) &&
+				(await invoiceRepository.transition(id, existing.status, {
+					status: to,
+					paid_at: to === 'paid' ? new Date().toISOString() : null,
+					updated_by: userId,
+				}));
+			if (!changed) {
+				throw new ConflictError(error);
+			}
+		}
+
+		return this.getInvoiceById(id);
+	}
+
+	/** Validates references and computes every amount; client-sent totals are never trusted */
+	private async buildDraft(data: TInvoiceRequest, currency: string, currentCustomerId?: string) {
+		const customer = await this.requireCustomer(data.customer_id);
+		if (!customer.is_active && customer.id !== currentCustomerId) {
+			throw new ConflictError('Customer is inactive');
+		}
+
+		const productIds = [...new Set(data.items.flatMap((item) => (item.product_id ? [item.product_id] : [])))];
+		const products = await Promise.all(productIds.map((id) => productRepository.findById(id)));
+		if (products.some((product) => !product)) {
+			throw new NotFoundError('Product');
+		}
+
+		// Round to the column scales first, so stored lines and computed totals agree
+		const inputs = data.items.map((item) => ({
+			...item,
+			quantity: Math.round(item.quantity * 1000) / 1000,
+			unit_price: Math.round(item.unit_price * 100) / 100,
+		}));
+		const totals = computeTotals({ items: inputs, discount: data.discount, tax_rate: data.tax_rate, currency });
+
+		if (totals.discountExceedsSubtotal) {
+			throw new ValidationError('Discount cannot exceed the subtotal', { discount: ['Discount cannot exceed the subtotal'] });
+		}
+		if (Math.max(totals.subtotal, totals.total) > MAX_AMOUNT) {
+			throw new ValidationError('Invoice total is too large', { items: ['Invoice total is too large'] });
+		}
+
+		return {
+			header: {
+				...this.customerSnapshot(customer),
+				customer_id: customer.id,
+				issue_date: data.issue_date,
+				due_date: data.due_date || null,
+				currency,
+				subtotal: totals.subtotal,
+				discount: totals.discount,
+				tax_rate: data.tax_rate,
+				tax_amount: totals.tax_amount,
+				total: totals.total,
+				notes: blankToNull(data.notes),
+			},
+			items: inputs.map((item, index) => ({
+				product_id: item.product_id ?? null,
+				name: item.name.trim(),
+				description: blankToNull(item.description),
+				unit: blankToNull(item.unit),
+				quantity: item.quantity,
+				unit_price: item.unit_price,
+				total: totals.lines[index],
+				position: index,
+			})),
+		};
+	}
+
+	private async requireCustomer(id: string) {
+		const customer = await customerRepository.findById(id);
+
+		if (!customer) {
+			throw new NotFoundError('Customer');
+		}
+
+		return customer;
+	}
+
+	private customerSnapshot(customer: { name: string; email: string | null; phone: string | null; address: string | null }) {
+		return {
+			customer_name: customer.name,
+			customer_email: customer.email,
+			customer_phone: customer.phone,
+			customer_address: customer.address,
+		};
+	}
+}
+
+export const invoiceService = new InvoiceService();

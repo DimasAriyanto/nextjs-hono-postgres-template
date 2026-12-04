@@ -34,6 +34,8 @@ export interface InvoiceProps {
   items: InvoiceItem[];
   
   // Amounts
+  /** ISO 4217 code the amounts were issued in. Defaults to the app currency */
+  currency?: string;
   subtotal: number;
   discount?: number;
   tax?: number;
@@ -70,6 +72,7 @@ export function Invoice({
   from,
   to,
   items,
+  currency,
   subtotal,
   discount = 0,
   tax = 0,
@@ -218,10 +221,10 @@ export function Invoice({
                   {item.quantity}
                 </td>
                 <td className="border border-gray-300 p-3 text-right font-mono">
-                  {formatCurrency(item.unitPrice)}
+                  {formatCurrency(item.unitPrice, { currency })}
                 </td>
                 <td className="border border-gray-300 p-3 text-right font-mono font-bold">
-                  {formatCurrency(item.total)}
+                  {formatCurrency(item.total, { currency })}
                 </td>
               </tr>
             ))}
@@ -235,26 +238,26 @@ export function Invoice({
           <div className="space-y-2">
             <div className="flex justify-between">
               <span>Subtotal:</span>
-              <span className="font-mono">{formatCurrency(subtotal)}</span>
+              <span className="font-mono">{formatCurrency(subtotal, { currency })}</span>
             </div>
             
             {discount > 0 && (
               <div className="flex justify-between text-red-600">
                 <span>Discount:</span>
-                <span className="font-mono">-{formatCurrency(discount)}</span>
+                <span className="font-mono">-{formatCurrency(discount, { currency })}</span>
               </div>
             )}
             
             {tax > 0 && (
               <div className="flex justify-between">
                 <span>Tax:</span>
-                <span className="font-mono">{formatCurrency(tax)}</span>
+                <span className="font-mono">{formatCurrency(tax, { currency })}</span>
               </div>
             )}
             
             <div className="border-t pt-2 flex justify-between text-lg font-bold">
               <span>TOTAL:</span>
-              <span className="font-mono text-blue-600">{formatCurrency(total)}</span>
+              <span className="font-mono text-blue-600">{formatCurrency(total, { currency })}</span>
             </div>
           </div>
         </div>
@@ -274,13 +277,13 @@ export function Invoice({
             {supplierPortion && (
               <div>
                 <span className="text-yellow-700 font-medium">Supplier Portion:</span>
-                <span className="ml-2 font-bold">{formatCurrency(supplierPortion)}</span>
+                <span className="ml-2 font-bold">{formatCurrency(supplierPortion, { currency })}</span>
               </div>
             )}
             {ownerMargin && (
               <div>
                 <span className="text-yellow-700 font-medium">Margin Owner:</span>
-                <span className="ml-2 font-bold">{formatCurrency(ownerMargin)}</span>
+                <span className="ml-2 font-bold">{formatCurrency(ownerMargin, { currency })}</span>
               </div>
             )}
           </div>

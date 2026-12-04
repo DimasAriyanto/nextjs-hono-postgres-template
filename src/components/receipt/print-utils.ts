@@ -1,9 +1,13 @@
 import { ReceiptProps } from './receipt';
 import { InvoiceProps } from '../invoice';
 import { formatCurrency } from '@/libs/currency';
+import { escapeStrings } from '@/libs/escape-html';
 import { formatTZ } from '@/libs/dayjs';
 
-export function printReceipt(receiptData: ReceiptProps) {
+export function printReceipt(rawData: ReceiptProps) {
+  // Everything below is interpolated into raw HTML
+  const receiptData = escapeStrings(rawData);
+
   const printWindow = window.open('', '_blank');
   
   if (!printWindow) {
@@ -264,7 +268,10 @@ export function printReceipt(receiptData: ReceiptProps) {
   printWindow.document.close();
 }
 
-export function printInvoice(invoiceData: InvoiceProps) {
+export function printInvoice(rawData: InvoiceProps) {
+  // Everything below is interpolated into raw HTML
+  const invoiceData = escapeStrings(rawData);
+
   const printWindow = window.open('', '_blank', 'width=800,height=600');
   
   if (!printWindow) {
@@ -273,7 +280,7 @@ export function printInvoice(invoiceData: InvoiceProps) {
   }
 
   // Helper functions for formatting
-  const formatCurrencyValue = (amount: number) => formatCurrency(amount);
+  const formatCurrencyValue = (amount: number) => formatCurrency(amount, { currency: rawData.currency });
   const formatDateValue = (date: string) => formatTZ(date, 'D MMMM YYYY');
   const getInvoiceTitle = (type: string) => {
     switch (type) {

@@ -1,6 +1,7 @@
 import { NotFoundError, ConflictError, InternalError } from '@/server/errors';
 import { customerRepository } from './repository';
 import { blankToNull } from '@/libs/string';
+import { isForeignKeyViolation } from '@/server/utils/db-errors';
 import type { TCreateCustomerRequest, TUpdateCustomerRequest } from '../contracts';
 
 export class CustomerService {
@@ -69,7 +70,14 @@ export class CustomerService {
 	async deleteCustomer(id: string) {
 		await this.getCustomerById(id);
 
-		if (!(await customerRepository.delete(id))) {
+		const deleted = await customerRepository.delete(id).catch((error) => {
+			if (isForeignKeyViolation(error)) {
+				throw new ConflictError('Customer is used by other records. Deactivate the customer instead.');
+			}
+			throw error;
+		});
+
+		if (!deleted) {
 			throw new InternalError('Failed to delete customer');
 		}
 	}
