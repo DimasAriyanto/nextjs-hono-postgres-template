@@ -6,8 +6,10 @@ import {
   Images,
   LayoutDashboard,
   Newspaper,
+  Package,
   Settings,
   Shield,
+  Contact,
   Users,
 } from "lucide-react"
 
@@ -77,6 +79,23 @@ const menuGroups: MenuGroup[] = [
         url: "/gundala-admin/d/faq",
         icon: HelpCircle,
         permission: "menu.faq.view",
+      },
+    ],
+  },
+  {
+    label: "Business",
+    items: [
+      {
+        title: "Customer",
+        url: "/gundala-admin/d/customer",
+        icon: Contact,
+        permission: "menu.customer.view",
+      },
+      {
+        title: "Product",
+        url: "/gundala-admin/d/product",
+        icon: Package,
+        permission: "menu.product.view",
       },
     ],
   },

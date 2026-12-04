@@ -1,0 +1,175 @@
+'use client';
+
+import { useState } from 'react';
+import { Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NumberInput } from '@/components/ui/number-input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useCreateProduct, useUpdateProduct } from '@/features/product/hooks/use-product';
+import { useProductCategories } from '@/features/product/hooks/use-product-category';
+import { getAppCurrency } from '@/libs/dayjs';
+import { getErrorMessage, toastMutationError } from '@/libs/toast';
+import { createProductSchema, PRODUCT_TYPES, type TProduct, type TProductType } from '@/contracts';
+
+interface ProductFormModalProps {
+	isOpen: boolean;
+	onClose: () => void;
+	/** `null` opens the form in create mode */
+	product: TProduct | null;
+}
+
+// Radix Select does not allow an empty string as an item value
+const UNCATEGORIZED = 'uncategorized';
+
+const toFormValues = (product: TProduct | null) => ({
+	type: (product?.type ?? 'product') as TProductType,
+	sku: product?.sku ?? '',
+	name: product?.name ?? '',
+	description: product?.description ?? '',
+	price: (product?.price ?? null) as number | null,
+	unit: product?.unit ?? '',
+	category_id: product?.category_id ?? UNCATEGORIZED,
+	is_active: product?.is_active ?? true,
+});
+
+export function ProductFormModal({ isOpen, onClose, product }: ProductFormModalProps) {
+	const [values, setValues] = useState(() => toFormValues(product));
+	const [error, setError] = useState('');
+
+	const { data: categoriesRes } = useProductCategories();
+	const categories = categoriesRes?.data ?? [];
+
+	const createMutation = useCreateProduct({ onSuccess: onClose });
+	const updateMutation = useUpdateProduct({ onSuccess: onClose });
+	const isLoading = createMutation.isPending || updateMutation.isPending;
+
+	// Reset the form each time the dialog opens
+	const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+	if (isOpen !== prevIsOpen) {
+		setPrevIsOpen(isOpen);
+		if (isOpen) {
+			setValues(toFormValues(product));
+			setError('');
+		}
+	}
+
+	const setField = <K extends keyof typeof values>(key: K, value: (typeof values)[K]) => {
+		setValues((prev) => ({ ...prev, [key]: value }));
+		setError('');
+	};
+
+	const handleSubmit = async (e: React.FormEvent) => {
+		e.preventDefault();
+
+		if (values.price === null) {
+			setError('Price is required');
+			return;
+		}
+
+		const parsed = createProductSchema.safeParse({
+			...values,
+			category_id: values.category_id === UNCATEGORIZED ? null : values.category_id,
+		});
+		if (!parsed.success) {
+			setError(parsed.error.issues[0].message);
+			return;
+		}
+
+		try {
+			if (product) {
+				await updateMutation.mutateAsync({ id: product.id, data: parsed.data });
+				toast.success('Product updated');
+			} else {
+				await createMutation.mutateAsync(parsed.data);
+				toast.success('Product created');
+			}
+		} catch (err) {
+			setError(getErrorMessage(err));
+			toastMutationError(err);
+		}
+	};
+
+	return (
+		<Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+			<DialogContent className="sm:max-w-[560px] max-h-[90vh] overflow-y-auto">
+				<DialogHeader>
+					<DialogTitle>{product ? 'Edit Product' : 'Create Product'}</DialogTitle>
+					<DialogDescription>{product ? 'Update this product or service.' : 'Add a new product or service.'}</DialogDescription>
+				</DialogHeader>
+				<form onSubmit={handleSubmit} noValidate>
+					<div className="grid gap-4 py-4">
+						<div className="grid gap-2">
+							<Label htmlFor="name">Name</Label>
+							<Input id="name" value={values.name} onChange={(e) => setField('name', e.target.value)} disabled={isLoading} />
+						</div>
+						<div className="grid gap-4 sm:grid-cols-2">
+							<div className="grid gap-2">
+								<Label htmlFor="type">Type</Label>
+								<Select value={values.type} onValueChange={(type) => setField('type', type as TProductType)} disabled={isLoading}>
+									<SelectTrigger id="type">
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										{PRODUCT_TYPES.map((type) => (
+											<SelectItem key={type} value={type} className="capitalize">{type}</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</div>
+							<div className="grid gap-2">
+								<Label htmlFor="category">Category</Label>
+								<Select value={values.category_id} onValueChange={(id) => setField('category_id', id)} disabled={isLoading}>
+									<SelectTrigger id="category">
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value={UNCATEGORIZED}>Uncategorized</SelectItem>
+										{categories.map((category) => (
+											<SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</div>
+							<div className="grid gap-2">
+								<Label htmlFor="price">Price ({getAppCurrency()})</Label>
+								<NumberInput id="price" allowEmpty decimal hideControls min={0} value={values.price} onChange={(price) => setField('price', price)} disabled={isLoading} />
+							</div>
+							<div className="grid gap-2">
+								<Label htmlFor="unit">Unit</Label>
+								<Input id="unit" placeholder="pcs, hour, night" value={values.unit} onChange={(e) => setField('unit', e.target.value)} disabled={isLoading} />
+							</div>
+						</div>
+						<div className="grid gap-2">
+							<Label htmlFor="sku">SKU</Label>
+							<Input id="sku" value={values.sku} onChange={(e) => setField('sku', e.target.value)} disabled={isLoading} />
+						</div>
+						<div className="grid gap-2">
+							<Label htmlFor="description">Description</Label>
+							<Textarea id="description" rows={3} value={values.description} onChange={(e) => setField('description', e.target.value)} disabled={isLoading} />
+						</div>
+						<div className="flex items-center justify-between">
+							<Label htmlFor="is_active">Active</Label>
+							<Switch id="is_active" checked={values.is_active} onCheckedChange={(checked) => setField('is_active', checked)} disabled={isLoading} />
+						</div>
+						{error && <p className="text-sm text-red-500">{error}</p>}
+					</div>
+					<DialogFooter>
+						<Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
+							Cancel
+						</Button>
+						<Button type="submit" disabled={isLoading}>
+							{isLoading && <Loader2 className="size-4 mr-1.5 animate-spin" />}
+							{product ? 'Update' : 'Create'}
+						</Button>
+					</DialogFooter>
+				</form>
+			</DialogContent>
+		</Dialog>
+	);
+}

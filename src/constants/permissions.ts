@@ -10,6 +10,10 @@ export const MENU_PERMISSIONS = [
 	{ key: 'menu.gallery.manage', menu: 'Gallery', action: 'manage' },
 	{ key: 'menu.faq.view', menu: 'Faq', action: 'view' },
 	{ key: 'menu.faq.manage', menu: 'Faq', action: 'manage' },
+	{ key: 'menu.customer.view', menu: 'Customer', action: 'view' },
+	{ key: 'menu.customer.manage', menu: 'Customer', action: 'manage' },
+	{ key: 'menu.product.view', menu: 'Product', action: 'view' },
+	{ key: 'menu.product.manage', menu: 'Product', action: 'manage' },
 	{ key: 'menu.settings.view', menu: 'Settings', action: 'view' },
 	{ key: 'menu.settings.manage', menu: 'Settings', action: 'manage' },
 ] as const;

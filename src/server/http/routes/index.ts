@@ -11,6 +11,9 @@ import { galleriesRoutes } from './galleries.routes';
 import { settingsRoutes } from './settings.routes';
 import { currencyRoutes } from './currency.routes';
 import { faqsRoutes } from './faqs.routes';
+import { customersRoutes } from './customers.routes';
+import { productsRoutes } from './products.routes';
+import { productCategoriesRoutes } from './product-categories.routes';
 
 // Mount routes (chained so the type accumulates for Hono RPC client inference)
 export const apiRoutes = new Hono()
@@ -25,6 +28,9 @@ export const apiRoutes = new Hono()
 	.route('/galleries', galleriesRoutes)
 	.route('/settings', settingsRoutes)
 	.route('/currency', currencyRoutes)
-	.route('/faqs', faqsRoutes);
+	.route('/faqs', faqsRoutes)
+	.route('/customers', customersRoutes)
+	.route('/products', productsRoutes)
+	.route('/product-categories', productCategoriesRoutes);
 
-export { authRoutes, usersRoutes, rolesRoutes, permissionsRoutes, notificationRoutes, uploadRoutes, articlesRoutes, articleCategoriesRoutes, galleriesRoutes, settingsRoutes, currencyRoutes, faqsRoutes };
+export { authRoutes, usersRoutes, rolesRoutes, permissionsRoutes, notificationRoutes, uploadRoutes, articlesRoutes, articleCategoriesRoutes, galleriesRoutes, settingsRoutes, currencyRoutes, faqsRoutes, customersRoutes, productsRoutes, productCategoriesRoutes };

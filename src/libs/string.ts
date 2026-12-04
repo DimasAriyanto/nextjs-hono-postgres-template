@@ -34,3 +34,12 @@ export function camelToSnake(str: string): string {
 export function snakeToCamel(str: string): string {
 	return str.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
 }
+
+/**
+ * Normalize an optional form value: trims it and turns a blank string into `null`.
+ * `undefined` is preserved so partial updates leave the column untouched.
+ */
+export function blankToNull(value: string | null | undefined): string | null | undefined {
+	if (value === undefined) return undefined;
+	return value?.trim() || null;
+}
