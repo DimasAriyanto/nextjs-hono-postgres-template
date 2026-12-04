@@ -1,7 +1,8 @@
 import { NotFoundError, ConflictError, InternalError } from '@/server/errors';
-import { productRepository, productCategoryRepository } from '@/server/repositories';
+import { productRepository } from './repository';
+import { productCategoryRepository } from './category.repository';
 import { blankToNull } from '@/libs/string';
-import type { TCreateProductRequest, TUpdateProductRequest } from '@/contracts/product';
+import type { TCreateProductRequest, TUpdateProductRequest } from '../contracts';
 
 export class ProductService {
 	async getAllProducts(options?: { page?: number; limit?: number; search?: string }) {

@@ -33,9 +33,3 @@ export * from './setting';
 
 // Currency
 export * from './currency';
-
-// Product Category
-export * from './product-category';
-
-// Product
-export * from './product';

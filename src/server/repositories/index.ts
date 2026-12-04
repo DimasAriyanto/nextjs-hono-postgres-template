@@ -8,5 +8,3 @@ export * from './gallery.repository';
 export * from './setting.repository';
 export * from './refresh-token.repository';
 export * from './faq.repository';
-export * from './product-category.repository';
-export * from './product.repository';

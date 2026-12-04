@@ -29,9 +29,9 @@ import {
 	useCreateProductCategory,
 	useUpdateProductCategory,
 	useDeleteProductCategory,
-} from '@/features/product/hooks/use-product-category';
+} from '@/modules/product/ui/hooks/use-product-category';
 import { toastMutationError, toastDeleteError } from '@/libs/toast';
-import type { TProductCategory } from '@/contracts';
+import type { TProductCategory } from '@/modules/product/contracts';
 
 interface ManageProductCategoriesDialogProps {
 	isOpen: boolean;

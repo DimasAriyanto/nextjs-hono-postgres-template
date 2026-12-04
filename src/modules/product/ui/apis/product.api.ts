@@ -1,5 +1,5 @@
 import { client, handleResponse } from '@/libs/api';
-import type { TProduct, TCreateProductRequest, TUpdateProductRequest } from '@/contracts';
+import type { TProduct, TCreateProductRequest, TUpdateProductRequest } from '@/modules/product/contracts';
 import type { ApiSuccessResponse } from '@/types/api-response';
 
 export async function getProducts(params?: { page?: number; limit?: number; search?: string }): Promise<ApiSuccessResponse<TProduct[]>> {

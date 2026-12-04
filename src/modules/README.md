@@ -1,6 +1,22 @@
 # Modules
 
-Each folder here is one installed module. `npm run module:sync` wires them into the app.
+Each folder here is one installed module. Uninstalled modules wait in `module-store/`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run module:list` | Show installed and available modules |
+| `npm run module:add <name>` | Move a module and its dependencies from the store, then sync |
+| `npm run module:remove <name>` | Move a module back to the store, then sync |
+| `npm run module:sync` | Regenerate `_generated/` and module pages after editing a `module.json` |
+| `npm run db:sync-permissions` | Insert missing permission keys into the database |
+
+After `module:add`: `db:generate`, review the SQL, `db:migrate`, `db:sync-permissions`.
+After `module:remove`: `db:generate` produces `DROP TABLE` statements, which delete data. Review before migrating.
+
+`module:remove` refuses to run while another module depends on the target, or while code
+outside it still imports from it.
 
 ```
 <name>/
@@ -19,6 +35,5 @@ Each folder here is one installed module. `npm run module:sync` wires them into 
 - `ui/` and `contracts.ts` must not import server code (enforced by ESLint).
 - `server/schema.ts` must use relative imports for other tables, because drizzle-kit does not resolve `@/`.
 - A module that imports from another module lists it in `dependsOn`.
-- Modules do not ship migrations. After adding or removing one, run `npm run db:generate`,
-  review the SQL (removing a module produces `DROP TABLE`), then `npm run db:migrate`.
-- New permission keys must also be inserted into the `permissions` table of an existing database.
+- Modules do not ship migrations; each project generates its own from the installed schemas.
+- Extra npm packages are not installed automatically.

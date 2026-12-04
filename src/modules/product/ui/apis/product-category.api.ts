@@ -1,5 +1,5 @@
 import { client, handleResponse } from '@/libs/api';
-import type { TProductCategory, TProductCategoryRequest } from '@/contracts';
+import type { TProductCategory, TProductCategoryRequest } from '@/modules/product/contracts';
 import type { ApiSuccessResponse } from '@/types/api-response';
 
 export async function getProductCategories(): Promise<ApiSuccessResponse<TProductCategory[]>> {

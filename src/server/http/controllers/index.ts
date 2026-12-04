@@ -11,5 +11,3 @@ export * from './galleries.controller';
 export * from './settings.controller';
 export * from './currency.controller';
 export * from './faqs.controller';
-export * from './products.controller';
-export * from './product-categories.controller';

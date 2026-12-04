@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
-import { productCategoriesController } from '../controllers';
+import { productCategoriesController } from './category.controller';
 import { auth } from '@/server/http/middlewares/auth';
 import { checkPermission } from '@/server/http/middlewares/permission';
-import { createProductCategoryRequest, updateProductCategoryRequest, productCategoryIdParam } from '@/server/http/validators/product-categories.validator';
+import { createProductCategoryRequest, updateProductCategoryRequest, productCategoryIdParam } from './category.validator';
 
 // Categories are managed from within the Product screen, so they ride on the product permissions.
 const requireView = checkPermission('menu.product.view');

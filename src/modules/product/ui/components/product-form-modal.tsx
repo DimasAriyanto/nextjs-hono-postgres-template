@@ -11,11 +11,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useCreateProduct, useUpdateProduct } from '@/features/product/hooks/use-product';
-import { useProductCategories } from '@/features/product/hooks/use-product-category';
+import { useCreateProduct, useUpdateProduct } from '@/modules/product/ui/hooks/use-product';
+import { useProductCategories } from '@/modules/product/ui/hooks/use-product-category';
 import { getAppCurrency } from '@/libs/dayjs';
 import { getErrorMessage, toastMutationError } from '@/libs/toast';
-import { createProductSchema, PRODUCT_TYPES, type TProduct, type TProductType } from '@/contracts';
+import { createProductSchema, PRODUCT_TYPES, type TProduct, type TProductType } from '@/modules/product/contracts';
 
 interface ProductFormModalProps {
 	isOpen: boolean;

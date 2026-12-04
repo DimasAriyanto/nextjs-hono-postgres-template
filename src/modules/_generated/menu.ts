@@ -2,5 +2,6 @@
 
 import type { TModuleMenuItem } from '@/types/module';
 import customerMenu from '@/modules/customer/menu';
+import productMenu from '@/modules/product/menu';
 
-export const MODULE_MENU: TModuleMenuItem[] = [...customerMenu];
+export const MODULE_MENU: TModuleMenuItem[] = [...customerMenu, ...productMenu];

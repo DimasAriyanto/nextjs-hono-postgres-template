@@ -1,5 +1,5 @@
 import { NotFoundError, ConflictError, InternalError } from '@/server/errors';
-import { productCategoryRepository } from '@/server/repositories';
+import { productCategoryRepository } from './category.repository';
 
 export class ProductCategoryService {
 	async getAllCategories() {

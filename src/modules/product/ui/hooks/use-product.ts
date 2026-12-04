@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as productApi from '@/features/product/apis/product.api';
-import type { TCreateProductRequest, TUpdateProductRequest } from '@/contracts';
+import * as productApi from '@/modules/product/ui/apis/product.api';
+import type { TCreateProductRequest, TUpdateProductRequest } from '@/modules/product/contracts';
 
 export const productKeys = {
 	all: ['products'] as const,

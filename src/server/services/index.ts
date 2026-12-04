@@ -10,5 +10,3 @@ export * from './gallery.service';
 export * from './setting.service';
 export * from './currency.service';
 export * from './faq.service';
-export * from './product-category.service';
-export * from './product.service';

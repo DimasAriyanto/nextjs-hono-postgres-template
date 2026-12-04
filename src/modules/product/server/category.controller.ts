@@ -1,5 +1,5 @@
 import { Context } from 'hono';
-import { productCategoryService } from '@/server/services';
+import { productCategoryService } from './category.service';
 import { response } from '@/server/http/response';
 
 export const productCategoriesController = {

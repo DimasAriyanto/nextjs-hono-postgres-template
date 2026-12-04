@@ -17,10 +17,10 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useProducts, useDeleteProduct } from '@/features/product/hooks/use-product';
+import { useProducts, useDeleteProduct } from '@/modules/product/ui/hooks/use-product';
 import { useAuthContext } from '@/contexts/auth-context';
 import { toastDeleteError } from '@/libs/toast';
-import type { TProduct } from '@/contracts';
+import type { TProduct } from '@/modules/product/contracts';
 import { createProductColumns } from './product-columns';
 import { ProductFormModal } from './product-form-modal';
 import { ManageProductCategoriesDialog } from './manage-product-categories-dialog';

@@ -4,7 +4,7 @@ import {
 	ProductCategoriesTable,
 	type TSelectProductCategory,
 	type TInsertProductCategory,
-} from '@/server/databases/schemas/product-categories.schema';
+} from './schema';
 
 export class ProductCategoryRepository {
 	async findAll(): Promise<TSelectProductCategory[]> {

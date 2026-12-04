@@ -1,0 +1,11 @@
+{
+	"name": "product",
+	"description": "Products and services, with categories",
+	"dependsOn": [],
+	"schemas": ["server/schema"],
+	"routes": [
+		{ "path": "/products", "file": "server/routes", "export": "productsRoutes" },
+		{ "path": "/product-categories", "file": "server/category.routes", "export": "productCategoriesRoutes" }
+	],
+	"pages": [{ "path": "(admin)/gundala-admin/d/product", "file": "pages/list" }]
+}

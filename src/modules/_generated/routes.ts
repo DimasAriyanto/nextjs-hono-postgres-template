@@ -2,6 +2,10 @@
 
 import { Hono } from 'hono';
 import { customersRoutes } from '@/modules/customer/server/routes';
+import { productsRoutes } from '@/modules/product/server/routes';
+import { productCategoriesRoutes } from '@/modules/product/server/category.routes';
 
 export const moduleRoutes = new Hono()
-	.route('/customers', customersRoutes);
+	.route('/customers', customersRoutes)
+	.route('/products', productsRoutes)
+	.route('/product-categories', productCategoriesRoutes);

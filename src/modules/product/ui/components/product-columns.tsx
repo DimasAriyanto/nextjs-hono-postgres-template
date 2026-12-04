@@ -6,7 +6,7 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { formatCurrency } from '@/libs/currency';
-import type { TProduct } from '@/contracts';
+import type { TProduct } from '@/modules/product/contracts';
 
 interface ProductColumnsProps {
 	onEdit: (product: TProduct) => void;
