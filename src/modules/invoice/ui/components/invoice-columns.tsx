@@ -1,7 +1,7 @@
 'use client';
 
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy';
-import { Ban, CircleCheck, Edit, Eye, Send, Trash2, Undo2, type LucideIcon } from 'lucide-react';
+import { Ban, CircleCheck, Edit, Eye, Send, Trash2, Undo2, Wallet, type LucideIcon } from 'lucide-react';
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header';
 import { Button } from '@/components/ui/button';
 import { formatCurrency } from '@/libs/currency';
@@ -10,13 +10,14 @@ import { cn } from '@/libs/utils';
 import type { TInvoice, TInvoiceAction, TInvoiceStatus } from '@/modules/invoice/contracts';
 import { InvoiceStatus } from './invoice-status';
 
-export type TRowAction = TInvoiceAction | 'view' | 'edit' | 'delete';
+export type TRowAction = TInvoiceAction | 'view' | 'edit' | 'delete' | 'record';
 
 const ROW_ACTIONS: Record<TRowAction, { label: string; icon: LucideIcon; destructive?: boolean }> = {
 	view: { label: 'View', icon: Eye },
 	edit: { label: 'Edit', icon: Edit },
 	issue: { label: 'Issue', icon: Send },
 	pay: { label: 'Mark as paid', icon: CircleCheck },
+	record: { label: 'Record payment', icon: Wallet },
 	unpay: { label: 'Mark as unpaid', icon: Undo2 },
 	void: { label: 'Void', icon: Ban, destructive: true },
 	delete: { label: 'Delete', icon: Trash2, destructive: true },
@@ -29,16 +30,30 @@ const MANAGE_ACTIONS: Record<TInvoiceStatus, TRowAction[]> = {
 	void: [],
 };
 
+function rowActions(invoice: TInvoice, { canManage, can }: { canManage: boolean; can: (permission: string) => boolean }) {
+	let actions = canManage ? MANAGE_ACTIONS[invoice.status] : [];
+
+	// With payments recorded elsewhere, status follows them: no "mark as paid" by hand
+	if (invoice.paid_amount !== null) {
+		actions = actions.filter((action) => !(action === 'pay' && invoice.total > 0));
+		if (invoice.paid_amount > 0) actions = actions.filter((action) => action !== 'unpay' && action !== 'void');
+	}
+	const record: TRowAction[] = invoice.record_payment && can(invoice.record_payment.permission) ? ['record'] : [];
+
+	return ['view' as const, ...record, ...actions];
+}
+
 interface InvoiceColumnsProps {
 	onAction: (action: TRowAction, invoice: TInvoice) => void;
 	canManage: boolean;
+	can: (permission: string) => boolean;
 	page: number;
 	limit: number;
 }
 
 const date = (value: string | null) => (value ? dayjs(value).format('DD MMM YYYY') : '-');
 
-export const createInvoiceColumns = ({ onAction, canManage, page, limit }: InvoiceColumnsProps): ColumnDef<TInvoice>[] => [
+export const createInvoiceColumns = ({ onAction, canManage, can, page, limit }: InvoiceColumnsProps): ColumnDef<TInvoice>[] => [
 	{
 		id: 'no',
 		header: 'No',
@@ -84,7 +99,7 @@ export const createInvoiceColumns = ({ onAction, canManage, page, limit }: Invoi
 		header: 'Actions',
 		cell: ({ row }) => (
 			<div className="flex items-center space-x-1">
-				{(['view', ...(canManage ? MANAGE_ACTIONS[row.original.status] : [])] as TRowAction[]).map((action) => {
+				{rowActions(row.original, { canManage, can }).map((action) => {
 					const { label, icon: ActionIcon, destructive } = ROW_ACTIONS[action];
 					return (
 						<Button

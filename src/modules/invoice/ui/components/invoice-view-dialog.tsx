@@ -35,6 +35,7 @@ function toInvoiceProps(invoice: TInvoiceDetail, from: InvoiceProps['from']): In
 		discount: invoice.discount,
 		tax: invoice.tax_amount,
 		total: invoice.total,
+		amountPaid: invoice.status === 'issued' ? (invoice.paid_amount ?? undefined) : undefined,
 		isPaid: invoice.status === 'issued' || invoice.status === 'paid' ? invoice.status === 'paid' : undefined,
 		paymentDate: invoice.paid_at ? `${invoice.paid_at.replace(' ', 'T')}Z` : undefined,
 		notes: invoice.notes ?? undefined,

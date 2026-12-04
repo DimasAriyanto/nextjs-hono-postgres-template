@@ -3,11 +3,13 @@
 import { Hono } from 'hono';
 import { customersRoutes } from '@/modules/customer/server/routes';
 import { invoicesRoutes } from '@/modules/invoice/server/routes';
+import { paymentsRoutes } from '@/modules/payment/server/routes';
 import { productsRoutes } from '@/modules/product/server/routes';
 import { productCategoriesRoutes } from '@/modules/product/server/category.routes';
 
 export const moduleRoutes = new Hono()
 	.route('/customers', customersRoutes)
 	.route('/invoices', invoicesRoutes)
+	.route('/payments', paymentsRoutes)
 	.route('/products', productsRoutes)
 	.route('/product-categories', productCategoriesRoutes);

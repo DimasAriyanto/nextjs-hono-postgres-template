@@ -10,6 +10,7 @@ export function InvoiceStatus({ invoice }: { invoice: TInvoice }) {
 	if (invoice.status === 'issued' && invoice.due_date && invoice.due_date < today()) {
 		return <StatusBadge status="overdue" />;
 	}
+	if (invoice.status === 'issued' && invoice.paid_amount) return <StatusBadge status="partially_paid" />;
 	if (invoice.status === 'issued') return <StatusBadge variant="processing">Issued</StatusBadge>;
 	if (invoice.status === 'void') return <StatusBadge variant="cancelled">Void</StatusBadge>;
 

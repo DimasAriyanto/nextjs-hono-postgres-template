@@ -8,6 +8,9 @@ export function printReceipt(rawData: ReceiptProps) {
   // Everything below is interpolated into raw HTML
   const receiptData = escapeStrings(rawData);
 
+  const formatMoney = (amount: number) => formatCurrency(amount, { currency: rawData.currency });
+  const dateFormat = rawData.dateOnly ? 'DD MMM YYYY' : 'DD MMM YYYY, HH:mm';
+
   const printWindow = window.open('', '_blank');
   
   if (!printWindow) {
@@ -18,13 +21,13 @@ export function printReceipt(rawData: ReceiptProps) {
   // Pre-format all currency values
   const formattedItems = receiptData.items.map(item => ({
     ...item,
-    formattedPrice: formatCurrency(item.price),
-    formattedTotal: formatCurrency(item.total)
+    formattedPrice: formatMoney(item.price),
+    formattedTotal: formatMoney(item.total)
   }));
   
   const formattedExtras = receiptData.extras ? receiptData.extras.map(extra => ({
     ...extra,
-    formattedAmount: formatCurrency(extra.amount)
+    formattedAmount: formatMoney(extra.amount)
   })) : [];
 
   const html = `
@@ -155,7 +158,7 @@ export function printReceipt(rawData: ReceiptProps) {
           </div>
           <div class="info-row">
             <span>Date:</span>
-            <span>${formatTZ(receiptData.date, 'DD MMM YYYY, HH:mm')}</span>
+            <span>${formatTZ(receiptData.date, dateFormat)}</span>
           </div>
           ${receiptData.cashierName ? `
           <div class="info-row">
@@ -195,30 +198,30 @@ export function printReceipt(rawData: ReceiptProps) {
         <div class="totals">
           <div class="total-row">
             <span>Subtotal:</span>
-            <span>${formatCurrency(receiptData.subtotal)}</span>
+            <span>${formatMoney(receiptData.subtotal)}</span>
           </div>
           
           ${formattedExtras.length > 0 ? `
           <div class="total-row" style="color: green;">
             <span>+ Additional Fees:</span>
-            <span>+${formatCurrency(receiptData.extras!.reduce((sum, e) => sum + e.amount, 0))}</span>
+            <span>+${formatMoney(receiptData.extras!.reduce((sum, e) => sum + e.amount, 0))}</span>
           </div>` : ''}
           
           ${receiptData.discount && receiptData.discount > 0 ? `
           <div class="total-row" style="color: red;">
             <span>- Discount:</span>
-            <span>-${formatCurrency(receiptData.discount)}</span>
+            <span>-${formatMoney(receiptData.discount)}</span>
           </div>` : ''}
           
           ${receiptData.platformFee && receiptData.platformFee > 0 ? `
           <div class="total-row" style="color: red;">
             <span>- Platform Fee:</span>
-            <span>-${formatCurrency(receiptData.platformFee)}</span>
+            <span>-${formatMoney(receiptData.platformFee)}</span>
           </div>` : ''}
           
           <div class="total-row total-final">
             <span>TOTAL:</span>
-            <span>${formatCurrency(receiptData.total)}</span>
+            <span>${formatMoney(receiptData.total)}</span>
           </div>
         </div>
 
@@ -231,12 +234,12 @@ export function printReceipt(rawData: ReceiptProps) {
           ${receiptData.payment.amount ? `
           <div class="info-row">
             <span>Paid:</span>
-            <span>${formatCurrency(receiptData.payment.amount)}</span>
+            <span>${formatMoney(receiptData.payment.amount)}</span>
           </div>` : ''}
           ${receiptData.payment.change && receiptData.payment.change > 0 ? `
           <div class="info-row">
             <span><strong>Change:</strong></span>
-            <span><strong>${formatCurrency(receiptData.payment.change)}</strong></span>
+            <span><strong>${formatMoney(receiptData.payment.change)}</strong></span>
           </div>` : ''}
         </div>
         ` : ''}
@@ -596,6 +599,15 @@ export function printInvoice(rawData: InvoiceProps) {
               <span>TOTAL:</span>
               <span>${formattedInvoice.formattedTotal}</span>
             </div>
+            ${invoiceData.amountPaid ? `
+            <div class="totals-row">
+              <span>Paid:</span>
+              <span>-${formatCurrencyValue(invoiceData.amountPaid)}</span>
+            </div>
+            <div class="totals-row" style="font-weight: bold;">
+              <span>Balance Due:</span>
+              <span>${formatCurrencyValue(invoiceData.total - invoiceData.amountPaid)}</span>
+            </div>` : ''}
           </div>
         </div>
 

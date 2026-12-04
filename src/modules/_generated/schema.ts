@@ -2,4 +2,5 @@
 
 export * from '../customer/server/schema';
 export * from '../invoice/server/schema';
+export * from '../payment/server/schema';
 export * from '../product/server/schema';

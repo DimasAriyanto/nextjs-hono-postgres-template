@@ -40,6 +40,8 @@ export interface InvoiceProps {
   discount?: number;
   tax?: number;
   total: number;
+  /** Part of `total` already received; adds "Paid" and "Balance Due" lines */
+  amountPaid?: number;
   
   // Consignment specific
   consignmentDate?: string;
@@ -77,6 +79,7 @@ export function Invoice({
   discount = 0,
   tax = 0,
   total,
+  amountPaid = 0,
   consignmentDate,
   pickupDate,
   totalSent,
@@ -259,6 +262,19 @@ export function Invoice({
               <span>TOTAL:</span>
               <span className="font-mono text-blue-600">{formatCurrency(total, { currency })}</span>
             </div>
+
+            {amountPaid > 0 && (
+              <>
+                <div className="flex justify-between">
+                  <span>Paid:</span>
+                  <span className="font-mono">-{formatCurrency(amountPaid, { currency })}</span>
+                </div>
+                <div className="border-t pt-2 flex justify-between font-bold">
+                  <span>Balance Due:</span>
+                  <span className="font-mono">{formatCurrency(total - amountPaid, { currency })}</span>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

@@ -94,6 +94,10 @@ export const invoiceSchema = z.object({
 	total: z.number(),
 	notes: z.string().nullable(),
 	paid_at: z.string().nullable(),
+	/** Amount received so far; `null` when no module records payments */
+	paid_amount: z.number().nullable(),
+	/** Set on invoices that are waiting for a payment, when a module records them */
+	record_payment: z.object({ url: z.string(), permission: z.string() }).nullable(),
 	created_at: z.string(),
 	updated_at: z.string(),
 });

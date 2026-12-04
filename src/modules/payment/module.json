@@ -1,0 +1,8 @@
+{
+	"name": "payment",
+	"description": "Payments against invoices, with installments and receipts",
+	"dependsOn": ["invoice"],
+	"schemas": ["server/schema"],
+	"routes": [{ "path": "/payments", "file": "server/routes", "export": "paymentsRoutes" }],
+	"pages": [{ "path": "(admin)/gundala-admin/d/payment", "file": "pages/list" }]
+}

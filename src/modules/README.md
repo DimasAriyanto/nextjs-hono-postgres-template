@@ -35,5 +35,7 @@ outside it still imports from it.
 - `ui/` and `contracts.ts` must not import server code (enforced by ESLint).
 - `server/schema.ts` must use relative imports for other tables, because drizzle-kit does not resolve `@/`.
 - A module that imports from another module lists it in `dependsOn`.
+- A module never imports from a module that depends on it. To let an add-on change its behaviour,
+  it exposes a registration point (see `invoice/server/settlement.ts`, filled in by `payment`).
 - Modules do not ship migrations; each project generates its own from the installed schemas.
 - Extra npm packages are not installed automatically.

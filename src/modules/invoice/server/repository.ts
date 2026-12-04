@@ -11,6 +11,7 @@ import {
 	type TSelectInvoice,
 } from './schema';
 import type { TInvoiceStatus } from '../contracts';
+import type { TTransaction } from './settlement';
 
 type TFilter = { search?: string; status?: TInvoiceStatus };
 type TNewItem = Omit<TInsertInvoiceItem, 'invoice_id'>;
@@ -120,12 +121,33 @@ export class InvoiceRepository {
 		});
 	}
 
-	/** Changes status only if the invoice is still in `from`, so concurrent actions cannot both win */
-	async transition(id: string, from: TInvoiceStatus, data: Partial<TInsertInvoice>) {
-		const [invoice] = await db
+	/**
+	 * Changes status only if the invoice is still in `from`, so concurrent actions cannot both win.
+	 * `guard` runs while the row is locked and aborts the change by throwing.
+	 */
+	async transition(id: string, from: TInvoiceStatus, data: Partial<TInsertInvoice>, guard?: (tx: TTransaction) => Promise<void>) {
+		return db.transaction(async (tx) => {
+			const current = await this.lock(tx, id);
+			if (current?.status !== from) return undefined;
+
+			await guard?.(tx);
+
+			return this.setStatus(tx, id, data);
+		});
+	}
+
+	/** Locks the invoice row until the transaction ends */
+	async lock(tx: TTransaction, id: string): Promise<TSelectInvoice | undefined> {
+		const [invoice] = await tx.select().from(InvoicesTable).where(eq(InvoicesTable.id, id)).for('update');
+
+		return invoice;
+	}
+
+	async setStatus(tx: TTransaction, id: string, data: Partial<TInsertInvoice>) {
+		const [invoice] = await tx
 			.update(InvoicesTable)
 			.set({ ...data, updated_at: now() })
-			.where(and(eq(InvoicesTable.id, id), eq(InvoicesTable.status, from)))
+			.where(eq(InvoicesTable.id, id))
 			.returning();
 
 		return invoice;

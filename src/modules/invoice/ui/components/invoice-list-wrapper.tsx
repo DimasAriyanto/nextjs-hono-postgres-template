@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { parseAsInteger, parseAsStringLiteral, useQueryState } from 'nuqs';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -74,7 +75,9 @@ export function InvoiceListWrapper() {
 	const [limit] = useQueryState('limit', parseAsInteger.withDefault(10));
 
 	const { role, permissions } = useAuthContext();
-	const canManage = role === 'admin' || (permissions ?? []).includes('menu.invoice.manage');
+	const can = (permission: string) => role === 'admin' || (permissions ?? []).includes(permission);
+	const canManage = can('menu.invoice.manage');
+	const router = useRouter();
 
 	const { data, isLoading, isError } = useInvoices({ page, limit, search: keywords ?? undefined, status: status ?? undefined });
 	const closeConfirm = () => setConfirm(null);
@@ -85,6 +88,9 @@ export function InvoiceListWrapper() {
 	const handleRowAction = (action: TRowAction, invoice: TInvoice) => {
 		if (action === 'view') setViewId(invoice.id);
 		else if (action === 'edit') setForm({ isOpen: true, invoiceId: invoice.id });
+		else if (action === 'record') {
+			if (invoice.record_payment) router.push(invoice.record_payment.url);
+		}
 		else setConfirm({ action, invoice });
 	};
 
@@ -100,7 +106,7 @@ export function InvoiceListWrapper() {
 		}
 	};
 
-	const columns = createInvoiceColumns({ onAction: handleRowAction, canManage, page, limit });
+	const columns = createInvoiceColumns({ onAction: handleRowAction, canManage, can, page, limit });
 	const confirmation = confirm ? CONFIRMATIONS[confirm.action] : null;
 
 	const CreateButton = () => (

@@ -6,6 +6,8 @@ import { productRepository } from '../../product/server/repository';
 import { computeTotals, MAX_AMOUNT } from '../calc';
 import type { TInvoiceAction, TInvoiceRequest, TInvoiceStatus } from '../contracts';
 import { invoiceRepository } from './repository';
+import type { TSelectInvoice } from './schema';
+import { getInvoiceSettlement } from './settlement';
 
 const NOT_DRAFT = 'Only draft invoices can be changed';
 
@@ -20,7 +22,7 @@ export class InvoiceService {
 		const { page, limit } = options;
 		const [invoices, total] = await Promise.all([invoiceRepository.findAll(options), invoiceRepository.count(options)]);
 
-		return { data: invoices, meta: { page, limit, total, pages: Math.ceil(total / limit) } };
+		return { data: await this.withPayments(invoices), meta: { page, limit, total, pages: Math.ceil(total / limit) } };
 	}
 
 	async getInvoiceById(id: string) {
@@ -30,7 +32,9 @@ export class InvoiceService {
 			throw new NotFoundError('Invoice');
 		}
 
-		return invoice;
+		const [result] = await this.withPayments([invoice]);
+
+		return result;
 	}
 
 	getCustomerOptions() {
@@ -87,17 +91,30 @@ export class InvoiceService {
 			const { from, to, error } = ACTIONS[action];
 			const changed =
 				from.includes(existing.status) &&
-				(await invoiceRepository.transition(id, existing.status, {
-					status: to,
-					paid_at: to === 'paid' ? new Date().toISOString() : null,
-					updated_by: userId,
-				}));
+				(await invoiceRepository.transition(
+					id,
+					existing.status,
+					{ status: to, paid_at: to === 'paid' ? new Date().toISOString() : null, updated_by: userId },
+					async (tx) => getInvoiceSettlement()?.assertManualAction(tx, existing, action),
+				));
 			if (!changed) {
 				throw new ConflictError(error);
 			}
 		}
 
 		return this.getInvoiceById(id);
+	}
+
+	/** Adds what the payment-recording module, if any, knows about each invoice */
+	private async withPayments<T extends TSelectInvoice>(invoices: T[]) {
+		const settlement = getInvoiceSettlement();
+		const paid = await settlement?.paidAmounts(invoices.map((invoice) => invoice.id));
+
+		return invoices.map((invoice) => ({
+			...invoice,
+			paid_amount: paid ? (paid.get(invoice.id) ?? 0) : null,
+			record_payment: invoice.status === 'issued' && invoice.total > 0 ? (settlement?.recordPayment(invoice.id) ?? null) : null,
+		}));
 	}
 
 	/** Validates references and computes every amount; client-sent totals are never trusted */

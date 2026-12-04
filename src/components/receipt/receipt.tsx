@@ -23,6 +23,10 @@ export interface ReceiptProps {
   businessPhone?: string;
   receiptNumber: string;
   date: string;
+  /** Hide the time, for dates recorded without one */
+  dateOnly?: boolean;
+  /** ISO 4217 code of the amounts. Defaults to the app currency */
+  currency?: string;
   cashierName?: string;
   channel: string;
   items: ReceiptItem[];
@@ -46,6 +50,8 @@ export function Receipt({
   businessPhone,
   receiptNumber,
   date,
+  dateOnly,
+  currency,
   cashierName,
   channel,
   items,
@@ -58,6 +64,8 @@ export function Receipt({
   footer,
   className,
 }: ReceiptProps) {
+  const formatMoney = (amount: number) => formatCurrency(amount, { currency });
+
   return (
     <div className={cn(
       "max-w-sm mx-auto bg-white text-black font-mono text-xs leading-relaxed p-4 border",
@@ -82,7 +90,7 @@ export function Receipt({
         </div>
         <div className="flex justify-between">
           <span>Date:</span>
-          <span>{dayjs(date).format('DD/MM/YYYY HH:mm')}</span>
+          <span>{dayjs(date).format(dateOnly ? 'DD/MM/YYYY' : 'DD/MM/YYYY HH:mm')}</span>
         </div>
         {cashierName && (
           <div className="flex justify-between">
@@ -104,8 +112,8 @@ export function Receipt({
               <span className="font-semibold">{item.name}</span>
             </div>
             <div className="flex justify-between text-[10px]">
-              <span>{item.quantity} x {formatCurrency(item.price)}</span>
-              <span className="font-bold">{formatCurrency(item.total)}</span>
+              <span>{item.quantity} x {formatMoney(item.price)}</span>
+              <span className="font-bold">{formatMoney(item.total)}</span>
             </div>
           </div>
         ))}
@@ -118,7 +126,7 @@ export function Receipt({
           {extras.map((extra, index) => (
             <div key={index} className="flex justify-between text-[10px]">
               <span>{extra.label}</span>
-              <span className="font-bold">+{formatCurrency(extra.amount)}</span>
+              <span className="font-bold">+{formatMoney(extra.amount)}</span>
             </div>
           ))}
         </div>
@@ -128,33 +136,33 @@ export function Receipt({
       <div className="space-y-1">
         <div className="flex justify-between">
           <span>Subtotal:</span>
-          <span>{formatCurrency(subtotal)}</span>
+          <span>{formatMoney(subtotal)}</span>
         </div>
         
         {extras.length > 0 && (
           <div className="flex justify-between text-green-600">
             <span>+ Additional Fees:</span>
-            <span>+{formatCurrency(extras.reduce((sum, e) => sum + e.amount, 0))}</span>
+            <span>+{formatMoney(extras.reduce((sum, e) => sum + e.amount, 0))}</span>
           </div>
         )}
         
         {discount > 0 && (
           <div className="flex justify-between text-red-600">
             <span>- Discount:</span>
-            <span>-{formatCurrency(discount)}</span>
+            <span>-{formatMoney(discount)}</span>
           </div>
         )}
         
         {platformFee > 0 && (
           <div className="flex justify-between text-red-600">
             <span>- Platform Fee:</span>
-            <span>-{formatCurrency(platformFee)}</span>
+            <span>-{formatMoney(platformFee)}</span>
           </div>
         )}
         
         <div className="border-t pt-1 flex justify-between font-bold text-sm">
           <span>TOTAL:</span>
-          <span>{formatCurrency(total)}</span>
+          <span>{formatMoney(total)}</span>
         </div>
       </div>
 
@@ -168,13 +176,13 @@ export function Receipt({
           {payment.amount && (
             <div className="flex justify-between">
               <span>Paid:</span>
-              <span>{formatCurrency(payment.amount)}</span>
+              <span>{formatMoney(payment.amount)}</span>
             </div>
           )}
           {payment.change && payment.change > 0 && (
             <div className="flex justify-between font-bold">
               <span>Change:</span>
-              <span>{formatCurrency(payment.change)}</span>
+              <span>{formatMoney(payment.change)}</span>
             </div>
           )}
         </div>

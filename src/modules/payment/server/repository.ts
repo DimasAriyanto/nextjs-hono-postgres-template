@@ -1,0 +1,146 @@
+import { and, asc, count, desc, eq, getTableColumns, ilike, inArray, isNull, or, sql, sum } from 'drizzle-orm';
+import { db } from '@/server/databases/client';
+import { InvoicesTable } from '../../invoice/server/schema';
+import type { TTransaction } from '../../invoice/server/settlement';
+import type { TPaymentMethod } from '../contracts';
+import { PaymentSequencesTable, PaymentsTable, type TInsertPayment, type TSelectPayment } from './schema';
+
+type TFilter = { search?: string; method?: TPaymentMethod };
+
+const LOOKUP_LIMIT = 500;
+
+function buildFilter({ search, method }: TFilter) {
+	const keyword = search ? `%${search}%` : undefined;
+
+	return and(
+		method ? eq(PaymentsTable.method, method) : undefined,
+		keyword
+			? or(
+					ilike(PaymentsTable.number, keyword),
+					ilike(PaymentsTable.reference, keyword),
+					ilike(InvoicesTable.number, keyword),
+					ilike(InvoicesTable.customer_name, keyword),
+				)
+			: undefined,
+	);
+}
+
+/** Voided payments do not count towards anything */
+const isActive = isNull(PaymentsTable.voided_at);
+
+const withInvoice = {
+	...getTableColumns(PaymentsTable),
+	invoice_number: InvoicesTable.number,
+	customer_name: InvoicesTable.customer_name,
+	currency: InvoicesTable.currency,
+	invoice_total: InvoicesTable.total,
+};
+
+export class PaymentRepository {
+	async findAll({ page, limit, ...filter }: TFilter & { page: number; limit: number }) {
+		return db
+			.select(withInvoice)
+			.from(PaymentsTable)
+			.innerJoin(InvoicesTable, eq(PaymentsTable.invoice_id, InvoicesTable.id))
+			.where(buildFilter(filter))
+			.orderBy(desc(PaymentsTable.created_at))
+			.limit(limit)
+			.offset((page - 1) * limit);
+	}
+
+	async count(filter: TFilter): Promise<number> {
+		const [result] = await db
+			.select({ total: count() })
+			.from(PaymentsTable)
+			.innerJoin(InvoicesTable, eq(PaymentsTable.invoice_id, InvoicesTable.id))
+			.where(buildFilter(filter));
+
+		return result.total;
+	}
+
+	async findById(id: string) {
+		const [payment] = await db
+			.select(withInvoice)
+			.from(PaymentsTable)
+			.innerJoin(InvoicesTable, eq(PaymentsTable.invoice_id, InvoicesTable.id))
+			.where(eq(PaymentsTable.id, id));
+
+		return payment;
+	}
+
+	/** Amount received per invoice; invoices without active payments are left out */
+	async paidAmounts(invoiceIds: string[], executor: typeof db | TTransaction = db) {
+		if (!invoiceIds.length) return new Map<string, number>();
+
+		const rows = await executor
+			.select({ invoice_id: PaymentsTable.invoice_id, paid: sum(PaymentsTable.amount) })
+			.from(PaymentsTable)
+			.where(and(inArray(PaymentsTable.invoice_id, invoiceIds), isActive))
+			.groupBy(PaymentsTable.invoice_id);
+
+		return new Map(rows.map((row) => [row.invoice_id, Number(row.paid)]));
+	}
+
+	/** Total received and the latest payment date of one invoice */
+	async summary(tx: TTransaction, invoiceId: string) {
+		const [row] = await tx
+			.select({ paid: sum(PaymentsTable.amount), last_paid_on: sql<string | null>`max(${PaymentsTable.paid_on})::text` })
+			.from(PaymentsTable)
+			.where(and(eq(PaymentsTable.invoice_id, invoiceId), isActive));
+
+		return { paid: Number(row.paid ?? 0), last_paid_on: row.last_paid_on };
+	}
+
+	/** Inserts a payment under the next receipt number of its year */
+	async insert(tx: TTransaction, data: Omit<TInsertPayment, 'number'>): Promise<TSelectPayment> {
+		const year = Number(data.paid_on.slice(0, 4));
+		const [sequence] = await tx
+			.insert(PaymentSequencesTable)
+			.values({ year, last_number: 1 })
+			.onConflictDoUpdate({
+				target: PaymentSequencesTable.year,
+				set: { last_number: sql`${PaymentSequencesTable.last_number} + 1` },
+			})
+			.returning();
+
+		const [payment] = await tx
+			.insert(PaymentsTable)
+			.values({ ...data, number: `RCP-${year}-${String(sequence.last_number).padStart(4, '0')}` })
+			.returning();
+
+		return payment;
+	}
+
+	/** Returns `undefined` if the payment was already voided */
+	async markVoid(tx: TTransaction, id: string, data: { void_reason: string; voided_by?: string }) {
+		const [payment] = await tx
+			.update(PaymentsTable)
+			.set({ ...data, voided_at: new Date().toISOString() })
+			.where(and(eq(PaymentsTable.id, id), isActive))
+			.returning();
+
+		return payment;
+	}
+
+	/** Issued invoices still waiting for money, oldest first */
+	async findPayableInvoices() {
+		const invoices = await db
+			.select({
+				id: InvoicesTable.id,
+				number: InvoicesTable.number,
+				customer_name: InvoicesTable.customer_name,
+				currency: InvoicesTable.currency,
+				total: InvoicesTable.total,
+			})
+			.from(InvoicesTable)
+			.where(and(eq(InvoicesTable.status, 'issued'), sql`${InvoicesTable.total} > 0`))
+			.orderBy(asc(InvoicesTable.issue_date), asc(InvoicesTable.number))
+			.limit(LOOKUP_LIMIT);
+
+		const paid = await this.paidAmounts(invoices.map((invoice) => invoice.id));
+
+		return invoices.map((invoice) => ({ ...invoice, paid: paid.get(invoice.id) ?? 0 }));
+	}
+}
+
+export const paymentRepository = new PaymentRepository();

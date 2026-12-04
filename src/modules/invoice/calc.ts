@@ -10,7 +10,7 @@
 export const MAX_AMOUNT = 9_999_999_999_999.99;
 
 /** Matches how `formatCurrency` displays amounts: IDR has no decimals */
-const currencyDecimals = (currency: string) => (currency === 'IDR' ? 0 : 2);
+export const currencyDecimals = (currency: string) => (currency === 'IDR' ? 0 : 2);
 
 const scaled = (value: number, factor: number) => BigInt(Math.round(value * factor));
 
