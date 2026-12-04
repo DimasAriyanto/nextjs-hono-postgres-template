@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import type { ComponentType } from 'react';
 import type { TMenuPermissionKey } from '@/constants/permissions';
 
 /** A sidebar entry contributed by a module (see `src/modules/<name>/menu.ts`) */
@@ -9,4 +10,15 @@ export type TModuleMenuItem = {
 	url: string;
 	icon: LucideIcon;
 	permission: TMenuPermissionKey;
+};
+
+/** A dashboard block contributed by a module (see `src/modules/<name>/widgets.ts`) */
+export type TModuleWidget = {
+	id: string;
+	/** `stat` sits in the row of number cards, `panel` takes the full width below it */
+	size: 'stat' | 'panel';
+	/** Lower comes first, across all modules */
+	order: number;
+	permission: TMenuPermissionKey;
+	Component: ComponentType;
 };

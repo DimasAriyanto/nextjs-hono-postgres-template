@@ -3,26 +3,36 @@
 import Link from 'next/link';
 import { FileText, Images, Shield, Users } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
+import { StatCard } from '@/components/stat-card';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useAuthContext } from '@/contexts/auth-context';
 import { formatTZ } from '@/libs/dayjs';
+import { MODULE_WIDGETS } from '@/modules/_generated/widgets';
 import { useArticles } from '@/features/article/hooks/use-article';
 import { useUsers } from '@/features/user/hooks/use-user';
 import { useRoles } from '@/features/role/hooks/use-role';
 import { useGalleries } from '@/features/gallery/hooks/use-gallery';
 
-function StatCard({ icon: Icon, label, value, isLoading }: { icon: React.ElementType; label: string; value: number; isLoading: boolean }) {
+/** Blocks of the installed modules that the signed-in user may see */
+function ModuleWidgets() {
+	const { role, permissions } = useAuthContext();
+	const visible = MODULE_WIDGETS.filter((widget) => role === 'admin' || (permissions ?? []).includes(widget.permission)).sort(
+		(a, b) => a.order - b.order,
+	);
+	const stats = visible.filter((widget) => widget.size === 'stat');
+	const panels = visible.filter((widget) => widget.size === 'panel');
+
 	return (
-		<Card>
-			<CardHeader className="flex flex-row items-center justify-between pb-2">
-				<CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-				<Icon className="size-4 text-muted-foreground" />
-			</CardHeader>
-			<CardContent>
-				{isLoading ? <Skeleton className="h-8 w-16" /> : <div className="text-2xl font-bold">{value}</div>}
-			</CardContent>
-		</Card>
+		<>
+			{stats.length > 0 && (
+				<div className="grid auto-rows-min gap-4 md:grid-cols-3">
+					{stats.map(({ id, Component }) => <Component key={id} />)}
+				</div>
+			)}
+			{panels.map(({ id, Component }) => <Component key={id} />)}
+		</>
 	);
 }
 
@@ -45,6 +55,7 @@ export const DashboardWrapper = () => {
 				breadcrumbs={[{ label: 'Dashboard' }]}
 				title="Dashboard"
 			/>
+			<ModuleWidgets />
 			<div className="grid auto-rows-min gap-4 md:grid-cols-4">
 				<StatCard icon={FileText} label="Published Articles" value={publishedTotal} isLoading={isPublishedLoading} />
 				<StatCard icon={Users} label="Users" value={usersTotal} isLoading={isUsersLoading} />

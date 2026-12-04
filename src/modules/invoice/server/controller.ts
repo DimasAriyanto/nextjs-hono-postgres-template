@@ -24,6 +24,11 @@ export const invoicesController = {
 		}, 'OK');
 	},
 
+	/** GET /invoices/summary — figures for the dashboard */
+	async summary(c: Context) {
+		return response.ok(c, await invoiceService.getSummary());
+	},
+
 	/** GET /invoices/lookup/customers */
 	async customerOptions(c: Context) {
 		return response.ok(c, await invoiceService.getCustomerOptions());

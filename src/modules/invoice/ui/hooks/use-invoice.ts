@@ -6,6 +6,7 @@ export const invoiceKeys = {
 	all: ['invoices'] as const,
 	list: (params?: invoiceApi.TInvoiceListParams) => [...invoiceKeys.all, 'list', params] as const,
 	detail: (id: string) => [...invoiceKeys.all, 'detail', id] as const,
+	summary: () => [...invoiceKeys.all, 'summary'] as const,
 	customerOptions: () => [...invoiceKeys.all, 'customer-options'] as const,
 	productOptions: () => [...invoiceKeys.all, 'product-options'] as const,
 };
@@ -22,6 +23,10 @@ export function useInvoice(id: string | null) {
 		// The edit form copies this into local state, so it must never start from a stale copy
 		gcTime: 0,
 	});
+}
+
+export function useInvoiceSummary() {
+	return useQuery({ queryKey: invoiceKeys.summary(), queryFn: invoiceApi.getInvoiceSummary });
 }
 
 // Customers and products change on other screens, so refetch each time the form opens

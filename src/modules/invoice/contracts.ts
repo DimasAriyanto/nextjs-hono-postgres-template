@@ -106,6 +106,17 @@ export type TInvoice = z.infer<typeof invoiceSchema>;
 
 export type TInvoiceDetail = TInvoice & { items: TInvoiceItem[] };
 
+/** Money still owed, counting only invoices in the app's currency */
+export type TInvoiceSummary = {
+	currency: string;
+	outstanding: { count: number; amount: number };
+	overdue: { count: number; amount: number };
+	/** The longest overdue first */
+	overdue_invoices: { id: string; number: string | null; customer_name: string; due_date: string; days_overdue: number; balance: number }[];
+	/** Issued invoices left out because they use another currency */
+	other_currency_count: number;
+};
+
 export type TInvoiceCustomerOption = { id: string; name: string; company: string | null; email: string | null };
 
 export type TInvoiceProductOption = {

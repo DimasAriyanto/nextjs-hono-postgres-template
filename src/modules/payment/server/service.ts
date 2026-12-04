@@ -1,5 +1,7 @@
 import { db } from '@/server/databases/client';
 import { ConflictError, NotFoundError, ValidationError } from '@/server/errors';
+import { settingService } from '@/server/services';
+import dayjs, { todayIn } from '@/libs/dayjs';
 import { blankToNull } from '@/libs/string';
 import { currencyDecimals } from '../../invoice/calc';
 import { invoiceRepository } from '../../invoice/server/repository';
@@ -30,6 +32,15 @@ export class PaymentService {
 		const paid = await paymentRepository.paidAmounts([payment.invoice_id]);
 
 		return { ...payment, invoice_paid: paid.get(payment.invoice_id) ?? 0 };
+	}
+
+	async getSummary() {
+		const settings = await settingService.getSettings();
+		const month = todayIn(settings.timezone).slice(0, 7);
+		const from = `${month}-01`;
+		const before = dayjs.utc(from).add(1, 'month').format('YYYY-MM-DD');
+
+		return { currency: settings.currency, month, received: await paymentRepository.received({ from, before, currency: settings.currency }) };
 	}
 
 	getPayableInvoices() {

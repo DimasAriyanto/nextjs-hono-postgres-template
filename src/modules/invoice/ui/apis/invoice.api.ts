@@ -7,6 +7,7 @@ import type {
 	TInvoiceProductOption,
 	TInvoiceRequest,
 	TInvoiceStatus,
+	TInvoiceSummary,
 } from '@/modules/invoice/contracts';
 import type { ApiSuccessResponse } from '@/types/api-response';
 
@@ -20,6 +21,10 @@ export async function getInvoices(params?: TInvoiceListParams): Promise<ApiSucce
 
 export async function getInvoiceById(id: string): Promise<ApiSuccessResponse<TInvoiceDetail>> {
 	return handleResponse<TInvoiceDetail>(invoices()[':id'].$get({ param: { id } }));
+}
+
+export async function getInvoiceSummary(): Promise<ApiSuccessResponse<TInvoiceSummary>> {
+	return handleResponse<TInvoiceSummary>(invoices().summary.$get());
 }
 
 export async function getCustomerOptions(): Promise<ApiSuccessResponse<TInvoiceCustomerOption[]>> {

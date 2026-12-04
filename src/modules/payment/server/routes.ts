@@ -12,6 +12,7 @@ const requireManage = checkPermission('menu.payment.manage');
 export const paymentsRoutes = new Hono()
 	.use(auth)
 	.get('/', requireView, paymentsController.index)
+	.get('/summary', requireView, paymentsController.summary)
 	.get('/lookup/invoices', requireManage, paymentsController.payableInvoices)
 	.get('/:id', requireView, paymentIdParam, paymentsController.show)
 	.post('/', requireManage, paymentRequest, paymentsController.create)

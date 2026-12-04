@@ -24,6 +24,11 @@ export const paymentsController = {
 		}, 'OK');
 	},
 
+	/** GET /payments/summary — figures for the dashboard */
+	async summary(c: Context) {
+		return response.ok(c, await paymentService.getSummary());
+	},
+
 	/** GET /payments/lookup/invoices */
 	async payableInvoices(c: Context) {
 		return response.ok(c, await paymentService.getPayableInvoices());

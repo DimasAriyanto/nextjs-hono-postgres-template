@@ -1,5 +1,5 @@
 import { client, handleResponse } from '@/libs/api';
-import type { TPayableInvoice, TPayment, TPaymentDetail, TPaymentMethod, TPaymentRequest } from '@/modules/payment/contracts';
+import type { TPayableInvoice, TPayment, TPaymentDetail, TPaymentMethod, TPaymentRequest, TPaymentSummary } from '@/modules/payment/contracts';
 import type { ApiSuccessResponse } from '@/types/api-response';
 
 export type TPaymentListParams = { page?: number; limit?: number; search?: string; method?: TPaymentMethod };
@@ -12,6 +12,10 @@ export async function getPayments(params?: TPaymentListParams): Promise<ApiSucce
 
 export async function getPaymentById(id: string): Promise<ApiSuccessResponse<TPaymentDetail>> {
 	return handleResponse<TPaymentDetail>(payments()[':id'].$get({ param: { id } }));
+}
+
+export async function getPaymentSummary(): Promise<ApiSuccessResponse<TPaymentSummary>> {
+	return handleResponse<TPaymentSummary>(payments().summary.$get());
 }
 
 export async function getPayableInvoices(): Promise<ApiSuccessResponse<TPayableInvoice[]>> {

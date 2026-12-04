@@ -9,7 +9,8 @@
  * Modules are moved, never copied, so there is only one copy of the code and customisations
  * survive a remove/add round trip.
  *
- * `sync` writes `src/modules/_generated/*` (API routes, DB schema, permissions, sidebar menu) and
+ * `sync` writes `src/modules/_generated/*` (API routes, DB schema, permissions, sidebar menu,
+ * dashboard widgets) and
  * a thin `page.tsx` in `src/app` for each module page. Everything it writes is derived from the
  * module folders. Routes are emitted as a static `.route()` chain (not a runtime loop) because the
  * Hono RPC client infers its types from that chain.
@@ -28,7 +29,7 @@ type TModuleConfig = {
 	pages?: { path: string; file: string }[];
 };
 
-type TModule = TModuleConfig & { hasPermissions: boolean; hasMenu: boolean };
+type TModule = TModuleConfig & { hasPermissions: boolean; hasMenu: boolean; hasWidgets: boolean };
 
 const ROOT = path.resolve(__dirname, '..');
 const SRC_DIR = path.join(ROOT, 'src');
@@ -86,6 +87,7 @@ function readModules(): TModule[] {
 				...config,
 				hasPermissions: fs.existsSync(path.join(dir, 'permissions.ts')),
 				hasMenu: fs.existsSync(path.join(dir, 'menu.ts')),
+				hasWidgets: fs.existsSync(path.join(dir, 'widgets.ts')),
 			};
 		});
 
@@ -120,8 +122,8 @@ function renderRoutes(modules: TModule[]) {
 	return render(imports.join('\n'), `export const moduleRoutes = new Hono()${chain};`);
 }
 
-function renderList(modules: TModule[], file: 'permissions' | 'menu', constant: string, type?: string) {
-	const suffix = file === 'menu' ? 'Menu' : 'Permissions';
+function renderList(modules: TModule[], file: 'permissions' | 'menu' | 'widgets', constant: string, type?: string) {
+	const suffix = file.charAt(0).toUpperCase() + file.slice(1);
 	const imports = modules.map((m) => `import ${identifier(m.name, suffix)} from '@/modules/${m.name}/${file}';`);
 	if (type) imports.unshift(`import type { ${type} } from '@/types/module';`);
 	const items = modules.map((m) => `...${identifier(m.name, suffix)}`).join(', ');
@@ -171,6 +173,7 @@ function sync() {
 	const modules = readModules();
 	const withPermissions = modules.filter((m) => m.hasPermissions);
 	const withMenu = modules.filter((m) => m.hasMenu);
+	const withWidgets = modules.filter((m) => m.hasWidgets);
 
 	// Validate pages first so a conflict aborts before anything else is rewritten
 	syncPages(modules);
@@ -181,6 +184,7 @@ function sync() {
 		'routes.ts': renderRoutes(modules),
 		'permissions.ts': renderList(withPermissions, 'permissions', 'MODULE_PERMISSIONS'),
 		'menu.ts': renderList(withMenu, 'menu', 'MODULE_MENU', 'TModuleMenuItem'),
+		'widgets.ts': renderList(withWidgets, 'widgets', 'MODULE_WIDGETS', 'TModuleWidget'),
 	};
 	for (const [file, content] of Object.entries(outputs)) {
 		fs.writeFileSync(path.join(GENERATED_DIR, file), content);

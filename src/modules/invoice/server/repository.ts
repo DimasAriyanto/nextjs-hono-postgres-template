@@ -153,6 +153,22 @@ export class InvoiceRepository {
 		return invoice;
 	}
 
+	/** Every invoice still waiting to be paid, with only what the summary needs */
+	async findIssued() {
+		return db
+			.select({
+				id: InvoicesTable.id,
+				number: InvoicesTable.number,
+				customer_name: InvoicesTable.customer_name,
+				currency: InvoicesTable.currency,
+				total: InvoicesTable.total,
+				due_date: InvoicesTable.due_date,
+			})
+			.from(InvoicesTable)
+			.where(eq(InvoicesTable.status, 'issued'))
+			.orderBy(asc(InvoicesTable.due_date), asc(InvoicesTable.number));
+	}
+
 	// Lookups for the invoice form, so using it does not require customer/product permissions
 
 	async findCustomerOptions() {

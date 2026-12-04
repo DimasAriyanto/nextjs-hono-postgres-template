@@ -10,6 +10,7 @@ const requireManage = checkPermission('menu.invoice.manage');
 export const invoicesRoutes = new Hono()
 	.use(auth)
 	.get('/', requireView, invoicesController.index)
+	.get('/summary', requireView, invoicesController.summary)
 	.get('/lookup/customers', requireManage, invoicesController.customerOptions)
 	.get('/lookup/products', requireManage, invoicesController.productOptions)
 	.get('/:id', requireView, invoiceIdParam, invoicesController.show)

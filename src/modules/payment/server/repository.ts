@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, getTableColumns, ilike, inArray, isNull, or, sql, sum } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, gte, ilike, inArray, isNull, lt, or, sql, sum } from 'drizzle-orm';
 import { db } from '@/server/databases/client';
 import { InvoicesTable } from '../../invoice/server/schema';
 import type { TTransaction } from '../../invoice/server/settlement';
@@ -120,6 +120,17 @@ export class PaymentRepository {
 			.returning();
 
 		return payment;
+	}
+
+	/** Count and sum of the payments dated from `from` up to, but not including, `before` */
+	async received({ from, before, currency }: { from: string; before: string; currency: string }) {
+		const [row] = await db
+			.select({ count: count(), amount: sum(PaymentsTable.amount) })
+			.from(PaymentsTable)
+			.innerJoin(InvoicesTable, eq(PaymentsTable.invoice_id, InvoicesTable.id))
+			.where(and(isActive, eq(InvoicesTable.currency, currency), gte(PaymentsTable.paid_on, from), lt(PaymentsTable.paid_on, before)));
+
+		return { count: row.count, amount: Number(row.amount ?? 0) };
 	}
 
 	/** Issued invoices still waiting for money, oldest first */

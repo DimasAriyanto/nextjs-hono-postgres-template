@@ -1,5 +1,6 @@
 import { ConflictError, NotFoundError, ValidationError } from '@/server/errors';
 import { settingService } from '@/server/services';
+import dayjs, { todayIn } from '@/libs/dayjs';
 import { blankToNull } from '@/libs/string';
 import { customerRepository } from '../../customer/server/repository';
 import { productRepository } from '../../product/server/repository';
@@ -8,6 +9,10 @@ import type { TInvoiceAction, TInvoiceRequest, TInvoiceStatus } from '../contrac
 import { invoiceRepository } from './repository';
 import type { TSelectInvoice } from './schema';
 import { getInvoiceSettlement } from './settlement';
+
+const OVERDUE_LIST_SIZE = 5;
+// Keeps one query below Postgres' limit on bound parameters
+const PAID_LOOKUP_BATCH = 5000;
 
 const NOT_DRAFT = 'Only draft invoices can be changed';
 
@@ -35,6 +40,40 @@ export class InvoiceService {
 		const [result] = await this.withPayments([invoice]);
 
 		return result;
+	}
+
+	async getSummary() {
+		const [settings, issued] = await Promise.all([settingService.getSettings(), invoiceRepository.findIssued()]);
+		const today = todayIn(settings.timezone);
+		const local = issued.filter((invoice) => invoice.currency === settings.currency);
+		const paid = await this.paidInBatches(local.map((invoice) => invoice.id));
+
+		// Summed as integer cents so no floating point error creeps in
+		const owing = local
+			.map((invoice) => ({ ...invoice, cents: Math.round(invoice.total * 100) - Math.round((paid.get(invoice.id) ?? 0) * 100) }))
+			.filter((invoice) => invoice.cents > 0);
+		const overdue = owing.flatMap((invoice) =>
+			invoice.due_date && invoice.due_date < today ? [{ ...invoice, due_date: invoice.due_date }] : [],
+		);
+		const totalOf = (list: { cents: number }[]) => ({
+			count: list.length,
+			amount: list.reduce((sum, invoice) => sum + invoice.cents, 0) / 100,
+		});
+
+		return {
+			currency: settings.currency,
+			outstanding: totalOf(owing),
+			overdue: totalOf(overdue),
+			overdue_invoices: overdue.slice(0, OVERDUE_LIST_SIZE).map((invoice) => ({
+				id: invoice.id,
+				number: invoice.number,
+				customer_name: invoice.customer_name,
+				due_date: invoice.due_date,
+				days_overdue: dayjs.utc(today).diff(dayjs.utc(invoice.due_date), 'day'),
+				balance: invoice.cents / 100,
+			})),
+			other_currency_count: issued.length - local.length,
+		};
 	}
 
 	getCustomerOptions() {
@@ -115,6 +154,18 @@ export class InvoiceService {
 			paid_amount: paid ? (paid.get(invoice.id) ?? 0) : null,
 			record_payment: invoice.status === 'issued' && invoice.total > 0 ? (settlement?.recordPayment(invoice.id) ?? null) : null,
 		}));
+	}
+
+	private async paidInBatches(ids: string[]) {
+		const settlement = getInvoiceSettlement();
+		const paid = new Map<string, number>();
+
+		for (let start = 0; settlement && start < ids.length; start += PAID_LOOKUP_BATCH) {
+			const batch = await settlement.paidAmounts(ids.slice(start, start + PAID_LOOKUP_BATCH));
+			batch.forEach((amount, id) => paid.set(id, amount));
+		}
+
+		return paid;
 	}
 
 	/** Validates references and computes every amount; client-sent totals are never trusted */

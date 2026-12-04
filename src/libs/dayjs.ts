@@ -137,4 +137,13 @@ export function toWIBLocal(utcString: string | null | undefined): string {
 	return dayjs.utc(utcString).tz(appTimezone).format('YYYY-MM-DDTHH:mm:ss');
 }
 
+/** Today as YYYY-MM-DD in the given timezone; an unknown timezone falls back to the default */
+export function todayIn(tz: string): string {
+	try {
+		return dayjs().tz(tz).format('YYYY-MM-DD');
+	} catch {
+		return dayjs().tz(TZ_WIB).format('YYYY-MM-DD');
+	}
+}
+
 export default dayjs;

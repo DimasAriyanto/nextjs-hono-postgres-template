@@ -23,6 +23,7 @@ outside it still imports from it.
 ├── module.json     name, dependsOn, schemas, routes, pages
 ├── permissions.ts  default export: permission list (optional)
 ├── menu.ts         default export: sidebar entries (optional)
+├── widgets.ts      default export: dashboard blocks (optional)
 ├── contracts.ts    Zod schemas and types shared by server and UI
 ├── server/         schema, repository, service, controller, validator, routes
 ├── ui/             apis, hooks, components
@@ -32,7 +33,7 @@ outside it still imports from it.
 ## Rules
 
 - `_generated/` and the generated `page.tsx` files are written by the script. Do not edit them; commit them.
-- `ui/` and `contracts.ts` must not import server code (enforced by ESLint).
+- `ui/`, `contracts.ts` and `widgets.ts` must not import server code (enforced by ESLint).
 - `server/schema.ts` must use relative imports for other tables, because drizzle-kit does not resolve `@/`.
 - A module that imports from another module lists it in `dependsOn`.
 - A module never imports from a module that depends on it. To let an add-on change its behaviour,

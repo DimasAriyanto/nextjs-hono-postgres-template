@@ -61,6 +61,14 @@ export type TPayment = z.infer<typeof paymentSchema>;
 /** A payment with the current standing of its invoice, as printed on the receipt */
 export type TPaymentDetail = TPayment & { invoice_total: number; invoice_paid: number };
 
+/** Money received in the current month, counting only the app's currency */
+export type TPaymentSummary = {
+	currency: string;
+	/** YYYY-MM in the app's timezone */
+	month: string;
+	received: { count: number; amount: number };
+};
+
 export type TPayableInvoice = {
 	id: string;
 	number: string | null;
