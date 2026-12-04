@@ -1,5 +1,5 @@
 import { Context } from 'hono';
-import { customerService } from '@/server/services';
+import { customerService } from './service';
 import { response, getPaginationParams } from '@/server/http/response';
 
 export const customersController = {

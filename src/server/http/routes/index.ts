@@ -11,7 +11,7 @@ import { galleriesRoutes } from './galleries.routes';
 import { settingsRoutes } from './settings.routes';
 import { currencyRoutes } from './currency.routes';
 import { faqsRoutes } from './faqs.routes';
-import { customersRoutes } from './customers.routes';
+import { moduleRoutes } from '@/modules/_generated/routes';
 import { productsRoutes } from './products.routes';
 import { productCategoriesRoutes } from './product-categories.routes';
 
@@ -29,8 +29,9 @@ export const apiRoutes = new Hono()
 	.route('/settings', settingsRoutes)
 	.route('/currency', currencyRoutes)
 	.route('/faqs', faqsRoutes)
-	.route('/customers', customersRoutes)
 	.route('/products', productsRoutes)
-	.route('/product-categories', productCategoriesRoutes);
+	.route('/product-categories', productCategoriesRoutes)
+	// Installed modules (src/modules)
+	.route('/', moduleRoutes);
 
-export { authRoutes, usersRoutes, rolesRoutes, permissionsRoutes, notificationRoutes, uploadRoutes, articlesRoutes, articleCategoriesRoutes, galleriesRoutes, settingsRoutes, currencyRoutes, faqsRoutes, customersRoutes, productsRoutes, productCategoriesRoutes };
+export { authRoutes, usersRoutes, rolesRoutes, permissionsRoutes, notificationRoutes, uploadRoutes, articlesRoutes, articleCategoriesRoutes, galleriesRoutes, settingsRoutes, currencyRoutes, faqsRoutes, productsRoutes, productCategoriesRoutes };

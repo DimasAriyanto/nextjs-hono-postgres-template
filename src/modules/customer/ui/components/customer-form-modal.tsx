@@ -10,9 +10,9 @@ import { PhoneInput } from '@/components/ui/phone-input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useCreateCustomer, useUpdateCustomer } from '@/features/customer/hooks/use-customer';
+import { useCreateCustomer, useUpdateCustomer } from '@/modules/customer/ui/hooks/use-customer';
 import { getErrorMessage, toastMutationError } from '@/libs/toast';
-import { createCustomerSchema, type TCustomer } from '@/contracts';
+import { createCustomerSchema, type TCustomer } from '@/modules/customer/contracts';
 
 interface CustomerFormModalProps {
 	isOpen: boolean;

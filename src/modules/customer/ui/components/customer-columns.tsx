@@ -5,7 +5,7 @@ import { Edit, Trash2 } from 'lucide-react';
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/status-badge';
-import type { TCustomer } from '@/contracts';
+import type { TCustomer } from '@/modules/customer/contracts';
 
 interface CustomerColumnsProps {
 	onEdit: (customer: TCustomer) => void;

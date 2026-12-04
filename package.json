@@ -12,6 +12,7 @@
     "secret:generate": "npx tsx src/server/scripts/generate-secret.ts",
     "db:generate": "npx drizzle-kit generate",
     "db:migrate": "npx tsx src/server/databases/migrate.ts",
+    "module:sync": "npx tsx scripts/module-sync.ts",
     "db:seed": "npx tsx src/server/databases/seed.ts",
     "prepare": "husky || true"
   },

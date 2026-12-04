@@ -17,10 +17,10 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useCustomers, useDeleteCustomer } from '@/features/customer/hooks/use-customer';
+import { useCustomers, useDeleteCustomer } from '@/modules/customer/ui/hooks/use-customer';
 import { useAuthContext } from '@/contexts/auth-context';
 import { toastDeleteError } from '@/libs/toast';
-import type { TCustomer } from '@/contracts';
+import type { TCustomer } from '@/modules/customer/contracts';
 import { createCustomerColumns } from './customer-columns';
 import { CustomerFormModal } from './customer-form-modal';
 

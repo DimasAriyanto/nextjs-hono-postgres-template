@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
-import { customersController } from '../controllers';
+import { customersController } from './controller';
 import { auth } from '@/server/http/middlewares/auth';
 import { checkPermission } from '@/server/http/middlewares/permission';
-import { createCustomerRequest, updateCustomerRequest, customerIdParam } from '@/server/http/validators/customers.validator';
+import { createCustomerRequest, updateCustomerRequest, customerIdParam } from './validator';
 
 const requireView = checkPermission('menu.customer.view');
 const requireManage = checkPermission('menu.customer.manage');

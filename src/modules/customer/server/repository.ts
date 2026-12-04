@@ -1,6 +1,6 @@
 import { count, eq, ilike, or } from 'drizzle-orm';
 import { db } from '@/server/databases/client';
-import { CustomersTable, type TSelectCustomer, type TInsertCustomer } from '@/server/databases/schemas/customers.schema';
+import { CustomersTable, type TSelectCustomer, type TInsertCustomer } from './schema';
 
 function buildFilter(search?: string) {
 	if (!search) return undefined;

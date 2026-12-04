@@ -1,7 +1,7 @@
 import { NotFoundError, ConflictError, InternalError } from '@/server/errors';
-import { customerRepository } from '@/server/repositories';
+import { customerRepository } from './repository';
 import { blankToNull } from '@/libs/string';
-import type { TCreateCustomerRequest, TUpdateCustomerRequest } from '@/contracts/customer';
+import type { TCreateCustomerRequest, TUpdateCustomerRequest } from '../contracts';
 
 export class CustomerService {
 	async getAllCustomers(options?: { page?: number; limit?: number; search?: string }) {

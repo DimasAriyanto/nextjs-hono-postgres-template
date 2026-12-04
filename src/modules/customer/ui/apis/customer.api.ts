@@ -1,5 +1,5 @@
 import { client, handleResponse } from '@/libs/api';
-import type { TCustomer, TCreateCustomerRequest, TUpdateCustomerRequest } from '@/contracts';
+import type { TCustomer, TCreateCustomerRequest, TUpdateCustomerRequest } from '@/modules/customer/contracts';
 import type { ApiSuccessResponse } from '@/types/api-response';
 
 export async function getCustomers(params?: { page?: number; limit?: number; search?: string }): Promise<ApiSuccessResponse<TCustomer[]>> {

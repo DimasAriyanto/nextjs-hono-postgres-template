@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as customerApi from '@/features/customer/apis/customer.api';
-import type { TCreateCustomerRequest, TUpdateCustomerRequest } from '@/contracts';
+import * as customerApi from '@/modules/customer/ui/apis/customer.api';
+import type { TCreateCustomerRequest, TUpdateCustomerRequest } from '@/modules/customer/contracts';
 
 export const customerKeys = {
 	all: ['customers'] as const,

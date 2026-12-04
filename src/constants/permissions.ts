@@ -1,3 +1,5 @@
+import { MODULE_PERMISSIONS } from '@/modules/_generated/permissions';
+
 export const MENU_PERMISSIONS = [
 	{ key: 'menu.dashboard.view', menu: 'Dashboard', action: 'view' },
 	{ key: 'menu.user.view', menu: 'User', action: 'view' },
@@ -10,10 +12,10 @@ export const MENU_PERMISSIONS = [
 	{ key: 'menu.gallery.manage', menu: 'Gallery', action: 'manage' },
 	{ key: 'menu.faq.view', menu: 'Faq', action: 'view' },
 	{ key: 'menu.faq.manage', menu: 'Faq', action: 'manage' },
-	{ key: 'menu.customer.view', menu: 'Customer', action: 'view' },
-	{ key: 'menu.customer.manage', menu: 'Customer', action: 'manage' },
 	{ key: 'menu.product.view', menu: 'Product', action: 'view' },
 	{ key: 'menu.product.manage', menu: 'Product', action: 'manage' },
+	// Installed modules (src/modules)
+	...MODULE_PERMISSIONS,
 	{ key: 'menu.settings.view', menu: 'Settings', action: 'view' },
 	{ key: 'menu.settings.manage', menu: 'Settings', action: 'manage' },
 ] as const;

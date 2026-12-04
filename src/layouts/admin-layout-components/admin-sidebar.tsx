@@ -9,7 +9,6 @@ import {
   Package,
   Settings,
   Shield,
-  Contact,
   Users,
 } from "lucide-react"
 
@@ -24,13 +23,14 @@ import {
 } from "@/components/ui/sidebar"
 import { useAuthContext } from "@/contexts/auth-context"
 import type { TMenuPermissionKey } from "@/constants/permissions"
+import { MODULE_MENU } from "@/modules/_generated/menu"
 
 type MenuGroup = {
   label: string
   items: (NavItem & { permission: TMenuPermissionKey })[]
 }
 
-const menuGroups: MenuGroup[] = [
+const coreMenuGroups: MenuGroup[] = [
   {
     label: "Menu",
     items: [
@@ -86,12 +86,6 @@ const menuGroups: MenuGroup[] = [
     label: "Business",
     items: [
       {
-        title: "Customer",
-        url: "/gundala-admin/d/customer",
-        icon: Contact,
-        permission: "menu.customer.view",
-      },
-      {
         title: "Product",
         url: "/gundala-admin/d/product",
         icon: Package,
@@ -111,6 +105,25 @@ const menuGroups: MenuGroup[] = [
     ],
   },
 ]
+
+// Merges the entries of installed modules into the core menu. New groups go above "Settings".
+function withModuleMenu(groups: MenuGroup[]): MenuGroup[] {
+  const result = groups.map((group) => ({ ...group, items: [...group.items] }))
+
+  for (const { group: label, ...item } of MODULE_MENU) {
+    let group = result.find((candidate) => candidate.label === label)
+    if (!group) {
+      group = { label, items: [] }
+      const settingsIndex = result.findIndex((candidate) => candidate.label === "Settings")
+      result.splice(settingsIndex === -1 ? result.length : settingsIndex, 0, group)
+    }
+    group.items.push(item)
+  }
+
+  return result
+}
+
+const menuGroups = withModuleMenu(coreMenuGroups)
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { user, role, permissions } = useAuthContext()
