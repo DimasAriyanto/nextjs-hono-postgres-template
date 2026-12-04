@@ -13,6 +13,7 @@ import { env } from '@/server/env';
 // buffered in memory before any route-level validation ever sees it.
 const MAX_BODY_SIZE = (Number(process.env.UPLOAD_MAX_VIDEO_SIZE) || 50 * 1024 * 1024) + 5 * 1024 * 1024;
 const enforceBodyLimit = bodyLimit({ maxSize: MAX_BODY_SIZE });
+const enforceCsrf = csrf({ origin: env.NEXT_PUBLIC_APP_URL });
 
 const app = new Hono()
 	.basePath('/api')
@@ -24,13 +25,23 @@ const app = new Hono()
 		}),
 	)
 	// Defense-in-depth alongside the SameSite=Strict auth cookies: rejects requests
-	// whose Origin/Sec-Fetch-Site header doesn't match our own origin.
-	.use(csrf({ origin: env.NEXT_PUBLIC_APP_URL }))
-	// Refresh has no request body. Skipping bodyLimit here avoids reconstructing the
-	// platform Request object in Next's App Router runtime before auth can refresh.
+	// whose Origin/Sec-Fetch-Site header doesn't match our own origin. The refresh
+	// endpoint has no request body and is authorized by its signed refresh cookie;
+	// skip CSRF checks there so server-side refresh requests without browser headers work.
 	.use(async (c, next) => {
 		if (c.req.method === 'POST' && c.req.path === '/api/v1/auths/refresh') {
 			return next();
+		}
+		return enforceCsrf(c, next);
+	})
+	// When a request has a body stream but no Content-Length, bodyLimit buffers it and
+	// calls `new Request(c.req.raw, ...)`. Next's App Router passes a wrapped Request that
+	// the native constructor can't read ("Failed to parse URL from [object Request]"),
+	// so swap in a native Request first.
+	.use(async (c, next) => {
+		const { url, method, headers, body } = c.req.raw;
+		if (body) {
+			c.req.raw = new Request(url, { method, headers, body, duplex: 'half' } as RequestInit);
 		}
 		return enforceBodyLimit(c, next);
 	})
