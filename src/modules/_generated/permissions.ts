@@ -5,5 +5,6 @@ import customerPermissions from '@/modules/customer/permissions';
 import invoicePermissions from '@/modules/invoice/permissions';
 import paymentPermissions from '@/modules/payment/permissions';
 import productPermissions from '@/modules/product/permissions';
+import rentalPermissions from '@/modules/rental/permissions';
 
-export const MODULE_PERMISSIONS = [...appointmentPermissions, ...customerPermissions, ...invoicePermissions, ...paymentPermissions, ...productPermissions] as const;
+export const MODULE_PERMISSIONS = [...appointmentPermissions, ...customerPermissions, ...invoicePermissions, ...paymentPermissions, ...productPermissions, ...rentalPermissions] as const;

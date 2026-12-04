@@ -1,0 +1,180 @@
+import { and, asc, count, desc, eq, getTableColumns, ilike, inArray, isNull, lt, ne, or } from 'drizzle-orm';
+import { db } from '@/server/databases/client';
+import { CustomersTable } from '../../customer/server/schema';
+import { InvoicesTable } from '../../invoice/server/schema';
+import type { TRentalStatus } from '../contracts';
+import { RentalsTable, RentalUnitsTable, type TInsertRental, type TInsertUnit, type TSelectRental, type TSelectUnit } from './schema';
+
+type TTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type TExecutor = TTransaction | typeof db;
+
+export type TRentalFilter = { search?: string; status?: TRentalStatus; unitId?: string };
+
+/** Statuses that hold stock; returned and cancelled rentals do not */
+const HOLDING: TRentalStatus[] = ['pending', 'confirmed', 'active'];
+
+const now = () => new Date().toISOString();
+
+function buildFilter({ search, status, unitId }: TRentalFilter) {
+	const keyword = search ? `%${search}%` : undefined;
+
+	return and(
+		status ? eq(RentalsTable.status, status) : undefined,
+		unitId ? eq(RentalsTable.unit_id, unitId) : undefined,
+		keyword ? or(ilike(CustomersTable.name, keyword), ilike(RentalUnitsTable.name, keyword)) : undefined,
+	);
+}
+
+const selection = () =>
+	db
+		.select({
+			...getTableColumns(RentalsTable),
+			unit_name: RentalUnitsTable.name,
+			customer_name: CustomersTable.name,
+			customer_phone: CustomersTable.phone,
+			invoice_number: InvoicesTable.number,
+			invoice_status: InvoicesTable.status,
+		})
+		.from(RentalsTable)
+		.innerJoin(RentalUnitsTable, eq(RentalUnitsTable.id, RentalsTable.unit_id))
+		.innerJoin(CustomersTable, eq(CustomersTable.id, RentalsTable.customer_id))
+		.leftJoin(InvoicesTable, eq(InvoicesTable.id, RentalsTable.invoice_id));
+
+export class RentalRepository {
+	async findAll({ page, limit, ...filter }: TRentalFilter & { page: number; limit: number }) {
+		return selection()
+			.where(buildFilter(filter))
+			.orderBy(desc(RentalsTable.start_date), desc(RentalsTable.created_at))
+			.limit(limit)
+			.offset((page - 1) * limit);
+	}
+
+	async count(filter: TRentalFilter): Promise<number> {
+		const [result] = await db
+			.select({ total: count() })
+			.from(RentalsTable)
+			.innerJoin(RentalUnitsTable, eq(RentalUnitsTable.id, RentalsTable.unit_id))
+			.innerJoin(CustomersTable, eq(CustomersTable.id, RentalsTable.customer_id))
+			.where(buildFilter(filter));
+
+		return result.total;
+	}
+
+	async findById(id: string) {
+		const [rental] = await selection().where(eq(RentalsTable.id, id)).limit(1);
+
+		return rental;
+	}
+
+	/** Rentals in any of the statuses, the earliest return date first */
+	async findByStatus(statuses: TRentalStatus[]) {
+		return selection().where(inArray(RentalsTable.status, statuses)).orderBy(asc(RentalsTable.end_date), asc(CustomersTable.name));
+	}
+
+	/** Rentals holding stock that start before `before`, optionally for one unit and without one rental */
+	async findHolding({ unitId, excludeId, before }: { unitId?: string; excludeId?: string; before?: string }, executor: TExecutor = db) {
+		return executor
+			.select()
+			.from(RentalsTable)
+			.where(
+				and(
+					inArray(RentalsTable.status, HOLDING),
+					unitId ? eq(RentalsTable.unit_id, unitId) : undefined,
+					excludeId ? ne(RentalsTable.id, excludeId) : undefined,
+					before ? lt(RentalsTable.start_date, before) : undefined,
+				),
+			);
+	}
+
+	/**
+	 * Runs `work` with the unit row locked, so concurrent bookings of the same unit wait for
+	 * each other and cannot both take the last item. `work` aborts the change by throwing.
+	 */
+	async withUnitLock<T>(unitId: string, work: (tx: TTransaction, unit: TSelectUnit | undefined) => Promise<T>) {
+		return db.transaction(async (tx) => {
+			const [unit] = await tx.select().from(RentalUnitsTable).where(eq(RentalUnitsTable.id, unitId)).for('update');
+
+			return work(tx, unit);
+		});
+	}
+
+	async insert(tx: TTransaction, data: TInsertRental): Promise<TSelectRental> {
+		const [rental] = await tx.insert(RentalsTable).values(data).returning();
+
+		return rental;
+	}
+
+	/** Updates only while the status is still `from`. Returns `undefined` otherwise */
+	async updateIfStatus(id: string, from: TRentalStatus, data: Partial<TInsertRental>, executor: TExecutor = db) {
+		const [rental] = await executor
+			.update(RentalsTable)
+			.set({ ...data, updated_at: now() })
+			.where(and(eq(RentalsTable.id, id), eq(RentalsTable.status, from)))
+			.returning();
+
+		return rental;
+	}
+
+	/** Links a new invoice, unless someone else linked one since `previousId` was read */
+	async linkInvoice(id: string, previousId: string | null, invoiceId: string): Promise<boolean> {
+		const result = await db
+			.update(RentalsTable)
+			.set({ invoice_id: invoiceId, updated_at: now() })
+			.where(
+				and(
+					eq(RentalsTable.id, id),
+					ne(RentalsTable.status, 'cancelled'),
+					previousId ? eq(RentalsTable.invoice_id, previousId) : isNull(RentalsTable.invoice_id),
+				),
+			)
+			.returning({ id: RentalsTable.id });
+
+		return result.length > 0;
+	}
+
+	// Units
+
+	async findUnits() {
+		return db.select().from(RentalUnitsTable).orderBy(asc(RentalUnitsTable.name));
+	}
+
+	async findUnitById(id: string) {
+		const [unit] = await db.select().from(RentalUnitsTable).where(eq(RentalUnitsTable.id, id)).limit(1);
+
+		return unit;
+	}
+
+	async findUnitByName(name: string) {
+		const [unit] = await db.select().from(RentalUnitsTable).where(eq(RentalUnitsTable.name, name)).limit(1);
+
+		return unit;
+	}
+
+	async createUnit(data: TInsertUnit) {
+		const [unit] = await db.insert(RentalUnitsTable).values(data).returning();
+
+		return unit;
+	}
+
+	async updateUnit(tx: TTransaction, id: string, data: Partial<TInsertUnit>) {
+		const [unit] = await tx
+			.update(RentalUnitsTable)
+			.set({ ...data, updated_at: now() })
+			.where(eq(RentalUnitsTable.id, id))
+			.returning();
+
+		return unit;
+	}
+
+	async countByUnit(unitId: string): Promise<number> {
+		const [result] = await db.select({ total: count() }).from(RentalsTable).where(eq(RentalsTable.unit_id, unitId));
+
+		return result.total;
+	}
+
+	async deleteUnit(id: string) {
+		await db.delete(RentalUnitsTable).where(eq(RentalUnitsTable.id, id));
+	}
+}
+
+export const rentalRepository = new RentalRepository();

@@ -4,5 +4,6 @@ import type { TModuleWidget } from '@/types/module';
 import appointmentWidgets from '@/modules/appointment/widgets';
 import invoiceWidgets from '@/modules/invoice/widgets';
 import paymentWidgets from '@/modules/payment/widgets';
+import rentalWidgets from '@/modules/rental/widgets';
 
-export const MODULE_WIDGETS: TModuleWidget[] = [...appointmentWidgets, ...invoiceWidgets, ...paymentWidgets];
+export const MODULE_WIDGETS: TModuleWidget[] = [...appointmentWidgets, ...invoiceWidgets, ...paymentWidgets, ...rentalWidgets];
