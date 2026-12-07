@@ -7,8 +7,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --import ./tests/setup-env.ts -e \"require('./tests/input-security.ts')\"",
-    "test:db": "node --import tsx --import ./tests/setup-env.ts -e \"require('./tests/ledger-ownership.ts')\"",
+    "test": "node --import tsx tests/run.ts",
     "secret:generate": "npx tsx src/server/scripts/generate-secret.ts",
     "db:generate": "npx drizzle-kit generate",
     "db:migrate": "npx tsx src/server/databases/migrate.ts",
@@ -18,6 +17,7 @@
     "module:remove": "npx tsx scripts/modules.ts remove",
     "db:sync-permissions": "npx tsx src/server/scripts/sync-permissions.ts",
     "db:seed": "npx tsx src/server/databases/seed.ts",
+    "db:seed:demo": "npx tsx src/server/scripts/seed-demo.ts",
     "prepare": "husky || true"
   },
   "lint-staged": {

@@ -96,6 +96,8 @@ export function Invoice({
   footer,
   className,
 }: InvoiceProps) {
+  const unpaidLabel = amountPaid > 0 ? 'PARTIALLY PAID' : 'UNPAID';
+
   const getInvoiceTitle = () => {
     switch (type) {
       case 'consignment':
@@ -312,7 +314,7 @@ export function Invoice({
           <div className="flex items-center justify-between">
             <div>
               <span className={`font-bold text-lg ${isPaid ? 'text-green-800' : 'text-red-800'}`}>
-                Payment Status: {isPaid ? 'PAID' : 'UNPAID'}
+                Payment Status: {isPaid ? 'PAID' : unpaidLabel}
               </span>
               {isPaid && paymentDate && (
                 <p className="text-green-700">
@@ -326,7 +328,7 @@ export function Invoice({
               )}
             </div>
             <div className={`px-4 py-2 rounded font-bold text-white ${isPaid ? 'bg-green-600' : 'bg-red-600'}`}>
-              {isPaid ? 'PAID' : 'UNPAID'}
+              {isPaid ? 'PAID' : unpaidLabel}
             </div>
           </div>
         </div>

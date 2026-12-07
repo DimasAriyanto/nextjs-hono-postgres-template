@@ -614,7 +614,7 @@ export function printInvoice(rawData: InvoiceProps) {
         ${formattedInvoice.isPaid !== undefined ? `
         <div class="status-section ${formattedInvoice.isPaid ? 'status-paid' : 'status-unpaid'}">
           <div class="status-title">
-            Payment Status: ${formattedInvoice.isPaid ? 'PAID' : 'UNPAID'}
+            Payment Status: ${formattedInvoice.isPaid ? 'PAID' : invoiceData.amountPaid ? 'PARTIALLY PAID' : 'UNPAID'}
           </div>
           ${formattedInvoice.isPaid && formattedInvoice.formattedPaymentDate ? `
           <div>Paid on: ${formattedInvoice.formattedPaymentDate}</div>` : ''}

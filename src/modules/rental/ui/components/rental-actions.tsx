@@ -103,7 +103,7 @@ export function useRentalActions(onEdit: (rental: TRental) => void) {
 	};
 
 	const renderActions = (rental: TRental) => (
-		<div className="flex flex-wrap items-center gap-1">
+		<div className="flex items-center gap-1">
 			{availableActions(rental, can).map((action) => {
 				const { label, icon: ActionIcon, destructive } = ROW_ACTIONS[action];
 				return (
