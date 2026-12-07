@@ -10,7 +10,7 @@
  * survive a remove/add round trip.
  *
  * `sync` writes `src/modules/_generated/*` (API routes, DB schema, permissions, sidebar menu,
- * dashboard widgets) and
+ * dashboard widgets, demo seeds) and
  * a thin `page.tsx` in `src/app` for each module page. Everything it writes is derived from the
  * module folders. Routes are emitted as a static `.route()` chain (not a runtime loop) because the
  * Hono RPC client infers its types from that chain.
@@ -29,7 +29,7 @@ type TModuleConfig = {
 	pages?: { path: string; file: string }[];
 };
 
-type TModule = TModuleConfig & { hasPermissions: boolean; hasMenu: boolean; hasWidgets: boolean };
+type TModule = TModuleConfig & { hasPermissions: boolean; hasMenu: boolean; hasWidgets: boolean; hasSeed: boolean };
 
 const ROOT = path.resolve(__dirname, '..');
 const SRC_DIR = path.join(ROOT, 'src');
@@ -88,6 +88,7 @@ function readModules(): TModule[] {
 				hasPermissions: fs.existsSync(path.join(dir, 'permissions.ts')),
 				hasMenu: fs.existsSync(path.join(dir, 'menu.ts')),
 				hasWidgets: fs.existsSync(path.join(dir, 'widgets.ts')),
+				hasSeed: fs.existsSync(path.join(dir, 'server/seed.ts')),
 			};
 		});
 
@@ -130,6 +131,30 @@ function renderList(modules: TModule[], file: 'permissions' | 'menu' | 'widgets'
 	const declaration = type ? `export const ${constant}: ${type}[] = [${items}];` : `export const ${constant} = [${items}] as const;`;
 
 	return render(imports.join('\n'), declaration);
+}
+
+/** Modules ordered so that each comes after the modules it depends on */
+function inDependencyOrder(modules: TModule[]): TModule[] {
+	const byName = new Map(modules.map((m) => [m.name, m]));
+	const ordered = new Set<TModule>();
+	const visit = (m: TModule) => {
+		for (const dependency of m.dependsOn ?? []) visit(byName.get(dependency)!);
+		ordered.add(m);
+	};
+	modules.forEach(visit);
+
+	return [...ordered];
+}
+
+function renderSeeds(modules: TModule[]) {
+	const withSeed = inDependencyOrder(modules).filter((m) => m.hasSeed);
+	const imports = [
+		"import type { TModuleSeed } from '@/types/module';",
+		...withSeed.map((m) => `import ${identifier(m.name, 'Seed')} from '@/modules/${m.name}/server/seed';`),
+	];
+	const items = withSeed.map((m) => `\n\t{ module: '${m.name}', run: ${identifier(m.name, 'Seed')} },`).join('');
+
+	return render(imports.join('\n'), `/** Demo data, dependencies first */\nexport const MODULE_SEEDS: { module: string; run: TModuleSeed }[] = [${items}\n];`);
 }
 
 function findGeneratedPages(dir: string): string[] {
@@ -185,6 +210,7 @@ function sync() {
 		'permissions.ts': renderList(withPermissions, 'permissions', 'MODULE_PERMISSIONS'),
 		'menu.ts': renderList(withMenu, 'menu', 'MODULE_MENU', 'TModuleMenuItem'),
 		'widgets.ts': renderList(withWidgets, 'widgets', 'MODULE_WIDGETS', 'TModuleWidget'),
+		'seeds.ts': renderSeeds(modules),
 	};
 	for (const [file, content] of Object.entries(outputs)) {
 		fs.writeFileSync(path.join(GENERATED_DIR, file), content);

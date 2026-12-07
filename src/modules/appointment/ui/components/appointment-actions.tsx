@@ -108,7 +108,7 @@ export function useAppointmentActions(onEdit: (appointment: TAppointment) => voi
 	};
 
 	const renderActions = (appointment: TAppointment) => (
-		<div className="flex flex-wrap items-center gap-1">
+		<div className="flex items-center gap-1">
 			{availableActions(appointment, can).map((action) => {
 				const { label, icon: ActionIcon, destructive } = ROW_ACTIONS[action];
 				return (

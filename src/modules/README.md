@@ -11,6 +11,8 @@ Each folder here is one installed module. Uninstalled modules wait in `module-st
 | `npm run module:remove <name>` | Move a module back to the store, then sync |
 | `npm run module:sync` | Regenerate `_generated/` and module pages after editing a `module.json` |
 | `npm run db:sync-permissions` | Insert missing permission keys into the database |
+| `npm run db:seed:demo` | Fill empty modules with demo data (local databases only, unless `-- --allow-remote`) |
+| `npm test` | Run all tests on a throwaway Postgres; `npm test -- rental` runs matching files only |
 
 After `module:add`: `db:generate`, review the SQL, `db:migrate`, `db:sync-permissions`.
 After `module:remove`: `db:generate` produces `DROP TABLE` statements, which delete data. Review before migrating.
@@ -25,9 +27,10 @@ outside it still imports from it.
 ├── menu.ts         default export: sidebar entries (optional)
 ├── widgets.ts      default export: dashboard blocks (optional)
 ├── contracts.ts    Zod schemas and types shared by server and UI
-├── server/         schema, repository, service, controller, validator, routes
+├── server/         schema, repository, service, controller, validator, routes, seed (optional)
 ├── ui/             apis, hooks, components
-└── pages/          page components, mounted into src/app by module:sync
+├── pages/          page components, mounted into src/app by module:sync
+└── tests/          `*.test.ts`, run by `npm test` (optional)
 ```
 
 ## Rules
@@ -39,4 +42,8 @@ outside it still imports from it.
 - A module never imports from a module that depends on it. To let an add-on change its behaviour,
   it exposes a registration point (see `invoice/server/settlement.ts`, filled in by `payment`).
 - Modules do not ship migrations; each project generates its own from the installed schemas.
+- `server/seed.ts` creates demo data through the module's services, does nothing when the module
+  already has data, and runs after the seeds of its dependencies.
+- Tests call the API through `tests/helpers.ts` and must not rely on modules outside `dependsOn`.
+- `npm test` needs the Postgres server programs installed locally. It never reads the database in `.env`.
 - Extra npm packages are not installed automatically.

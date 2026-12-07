@@ -22,3 +22,9 @@ export type TModuleWidget = {
 	permission: TMenuPermissionKey;
 	Component: ComponentType;
 };
+
+/**
+ * Fills a module with demo data (see `src/modules/<name>/server/seed.ts`). Must leave existing
+ * data alone, and returns a line saying what it did.
+ */
+export type TModuleSeed = () => Promise<string>;
