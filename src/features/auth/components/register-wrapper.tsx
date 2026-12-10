@@ -183,9 +183,9 @@ export const RegisterWrapper = () => {
 
 							<div className="text-center text-sm">
 								{tRegister('haveAccount')}{' '}
-								<a href="/login" className="underline underline-offset-4">
+								<Link href="/login" className="underline underline-offset-4">
 									{tRegister('signIn')}
-								</a>
+								</Link>
 							</div>
 						</FieldGroup>
 					</form>
@@ -200,8 +200,8 @@ export const RegisterWrapper = () => {
 			</Card>
 			<FieldDescription className="px-6 text-center">
 				{t.rich('termsAgreement', {
-					terms: (chunks) => <a href="/terms-of-service">{chunks}</a>,
-					privacy: (chunks) => <a href="/privacy-policy">{chunks}</a>,
+					terms: (chunks) => <Link href="/terms-of-service">{chunks}</Link>,
+					privacy: (chunks) => <Link href="/privacy-policy">{chunks}</Link>,
 				})}
 			</FieldDescription>
 		</div>

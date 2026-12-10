@@ -6,13 +6,13 @@ const eslintConfig = [
 	...nextTypescript,
 	{
 		// Module UI and contracts ship to the browser — they reach the server through the API only
-		files: ['src/modules/*/ui/**', 'src/modules/*/contracts.ts', 'src/modules/*/widgets.ts'],
+		files: ['src/modules/*/ui/**', 'src/modules/*/contracts.ts', 'src/modules/*/widgets.ts', 'src/modules/*/home.tsx'],
 		rules: {
 			'no-restricted-imports': ['error', { patterns: ['@/server', '@/server/**', '**/server/**'] }],
 		},
 	},
 	{
-		ignores: ['node_modules/**', '.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'module-store/**'],
+		ignores: ['node_modules/**', '.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'module-store/**', 'reference/**'],
 	},
 ];
 

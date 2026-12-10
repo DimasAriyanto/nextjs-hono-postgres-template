@@ -4,8 +4,9 @@ import type { TModuleMenuItem } from '@/types/module';
 import appointmentMenu from '@/modules/appointment/menu';
 import customerMenu from '@/modules/customer/menu';
 import invoiceMenu from '@/modules/invoice/menu';
+import pageBuilderMenu from '@/modules/page-builder/menu';
 import paymentMenu from '@/modules/payment/menu';
 import productMenu from '@/modules/product/menu';
 import rentalMenu from '@/modules/rental/menu';
 
-export const MODULE_MENU: TModuleMenuItem[] = [...appointmentMenu, ...customerMenu, ...invoiceMenu, ...paymentMenu, ...productMenu, ...rentalMenu];
+export const MODULE_MENU: TModuleMenuItem[] = [...appointmentMenu, ...customerMenu, ...invoiceMenu, ...pageBuilderMenu, ...paymentMenu, ...productMenu, ...rentalMenu];

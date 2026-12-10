@@ -10,7 +10,7 @@
  * survive a remove/add round trip.
  *
  * `sync` writes `src/modules/_generated/*` (API routes, DB schema, permissions, sidebar menu,
- * dashboard widgets, demo seeds) and
+ * dashboard widgets, demo seeds, home page) and
  * a thin `page.tsx` in `src/app` for each module page. Everything it writes is derived from the
  * module folders. Routes are emitted as a static `.route()` chain (not a runtime loop) because the
  * Hono RPC client infers its types from that chain.
@@ -29,7 +29,7 @@ type TModuleConfig = {
 	pages?: { path: string; file: string }[];
 };
 
-type TModule = TModuleConfig & { hasPermissions: boolean; hasMenu: boolean; hasWidgets: boolean; hasSeed: boolean };
+type TModule = TModuleConfig & { hasPermissions: boolean; hasMenu: boolean; hasWidgets: boolean; hasSeed: boolean; hasHome: boolean };
 
 const ROOT = path.resolve(__dirname, '..');
 const SRC_DIR = path.join(ROOT, 'src');
@@ -89,6 +89,7 @@ function readModules(): TModule[] {
 				hasMenu: fs.existsSync(path.join(dir, 'menu.ts')),
 				hasWidgets: fs.existsSync(path.join(dir, 'widgets.ts')),
 				hasSeed: fs.existsSync(path.join(dir, 'server/seed.ts')),
+				hasHome: fs.existsSync(path.join(dir, 'home.tsx')),
 			};
 		});
 
@@ -157,6 +158,16 @@ function renderSeeds(modules: TModule[]) {
 	return render(imports.join('\n'), `/** Demo data, dependencies first */\nexport const MODULE_SEEDS: { module: string; run: TModuleSeed }[] = [${items}\n];`);
 }
 
+function renderHome(modules: TModule[]) {
+	const [home, ...rest] = modules.filter((m) => m.hasHome);
+	if (rest.length) fail(`only one module can provide the home page: ${[home, ...rest].map((m) => m.name).join(', ')}`);
+
+	return render(
+		["import type { TModuleHome } from '@/types/module';", home && `import moduleHome from '@/modules/${home.name}/home';`].filter(Boolean).join('\n'),
+		`export const MODULE_HOME: TModuleHome | null = ${home ? 'moduleHome' : 'null'};`,
+	);
+}
+
 function findGeneratedPages(dir: string): string[] {
 	return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
 		const full = path.join(dir, entry.name);
@@ -176,7 +187,10 @@ function syncPages(modules: TModule[]) {
 			if (fs.existsSync(target) && !fs.readFileSync(target, 'utf8').startsWith(MARKER)) {
 				fail(`src/app/${page.path}/page.tsx already exists and was not generated — move it first`);
 			}
-			wanted.set(target, render(`export { default } from '@/modules/${m.name}/${page.file}';`));
+			// Next reads metadata from the route file itself, so it has to be re-exported too
+			const source = fs.readFileSync(path.join(MODULES_DIR, m.name, `${page.file}.tsx`), 'utf8');
+			const names = /export (async )?function generateMetadata\b/.test(source) ? 'default, generateMetadata' : 'default';
+			wanted.set(target, render(`export { ${names} } from '@/modules/${m.name}/${page.file}';`));
 		}
 	}
 
@@ -200,7 +214,8 @@ function sync() {
 	const withMenu = modules.filter((m) => m.hasMenu);
 	const withWidgets = modules.filter((m) => m.hasWidgets);
 
-	// Validate pages first so a conflict aborts before anything else is rewritten
+	// Validate home and pages first so a conflict aborts before anything else is rewritten
+	const home = renderHome(modules);
 	syncPages(modules);
 
 	fs.mkdirSync(GENERATED_DIR, { recursive: true });
@@ -211,6 +226,7 @@ function sync() {
 		'menu.ts': renderList(withMenu, 'menu', 'MODULE_MENU', 'TModuleMenuItem'),
 		'widgets.ts': renderList(withWidgets, 'widgets', 'MODULE_WIDGETS', 'TModuleWidget'),
 		'seeds.ts': renderSeeds(modules),
+		'home.ts': home,
 	};
 	for (const [file, content] of Object.entries(outputs)) {
 		fs.writeFileSync(path.join(GENERATED_DIR, file), content);

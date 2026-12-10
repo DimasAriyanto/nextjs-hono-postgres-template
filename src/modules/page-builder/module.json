@@ -1,0 +1,12 @@
+{
+	"name": "page-builder",
+	"description": "Website pages built from sections, columns and elements, with draft and publish",
+	"dependsOn": [],
+	"schemas": ["server/schema"],
+	"routes": [{ "path": "/pages", "file": "server/routes", "export": "pagesRoutes" }],
+	"pages": [
+		{ "path": "(admin)/gundala-admin/d/page-builder", "file": "pages/list" },
+		{ "path": "(admin)/gundala-admin/d/page-builder/[id]", "file": "pages/editor" },
+		{ "path": "(landing)/[slug]", "file": "pages/public" }
+	]
+}

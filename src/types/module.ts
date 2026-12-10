@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
-import type { ComponentType } from 'react';
+import type { Metadata } from 'next';
+import type { ComponentType, ReactNode } from 'react';
 import type { TMenuPermissionKey } from '@/constants/permissions';
 
 /** A sidebar entry contributed by a module (see `src/modules/<name>/menu.ts`) */
@@ -28,3 +29,9 @@ export type TModuleWidget = {
  * data alone, and returns a line saying what it did.
  */
 export type TModuleSeed = () => Promise<string>;
+
+/**
+ * What a module shows at `/` (see `src/modules/<name>/home.tsx`). `null` means it has nothing
+ * to show yet. At most one installed module may provide this.
+ */
+export type TModuleHome = () => Promise<{ metadata: Metadata; content: ReactNode } | null>;

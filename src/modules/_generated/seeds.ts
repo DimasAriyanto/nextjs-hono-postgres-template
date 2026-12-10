@@ -5,6 +5,7 @@ import customerSeed from '@/modules/customer/server/seed';
 import productSeed from '@/modules/product/server/seed';
 import invoiceSeed from '@/modules/invoice/server/seed';
 import appointmentSeed from '@/modules/appointment/server/seed';
+import pageBuilderSeed from '@/modules/page-builder/server/seed';
 import paymentSeed from '@/modules/payment/server/seed';
 import rentalSeed from '@/modules/rental/server/seed';
 
@@ -14,6 +15,7 @@ export const MODULE_SEEDS: { module: string; run: TModuleSeed }[] = [
 	{ module: 'product', run: productSeed },
 	{ module: 'invoice', run: invoiceSeed },
 	{ module: 'appointment', run: appointmentSeed },
+	{ module: 'page-builder', run: pageBuilderSeed },
 	{ module: 'payment', run: paymentSeed },
 	{ module: 'rental', run: rentalSeed },
 ];

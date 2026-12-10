@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import { Mail, MapPin, Phone } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/icon';
@@ -90,10 +91,10 @@ export const AppFooter = ({ settings }: AppFooterProps) => {
 					© {year} {appName}. {t('rights')}
 				</p>
 				<div className="flex items-center gap-4 text-xs text-muted-foreground">
-					<a href="/about" className="hover:text-foreground transition-colors">{t('about')}</a>
-						<a href="/contact" className="hover:text-foreground transition-colors">{t('contactUs')}</a>
-					<a href="/terms-of-service" className="hover:text-foreground transition-colors">{t('terms')}</a>
-					<a href="/privacy-policy" className="hover:text-foreground transition-colors">{t('privacy')}</a>
+					<Link href="/about" className="hover:text-foreground transition-colors">{t('about')}</Link>
+						<Link href="/contact" className="hover:text-foreground transition-colors">{t('contactUs')}</Link>
+					<Link href="/terms-of-service" className="hover:text-foreground transition-colors">{t('terms')}</Link>
+					<Link href="/privacy-policy" className="hover:text-foreground transition-colors">{t('privacy')}</Link>
 				</div>
 			</div>
 		</footer>
