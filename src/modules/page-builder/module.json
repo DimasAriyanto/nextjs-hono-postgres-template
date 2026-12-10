@@ -106,10 +106,6 @@
 			"file": "pages/information"
 		},
 		{
-			"path": "(admin)/gundala-admin/d/languages",
-			"file": "pages/languages"
-		},
-		{
 			"path": "(landing)/[slug]",
 			"file": "pages/public"
 		},

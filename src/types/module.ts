@@ -16,6 +16,8 @@ export type TModuleMenuItem = {
 	url: string;
 	icon: LucideIcon;
 	permission: TMenuPermissionKey;
+	/** Address of a core entry this screen includes, hidden for whoever sees this one */
+	replaces?: string;
 };
 
 /** A dashboard block contributed by a module (see `src/modules/<name>/widgets.ts`) */

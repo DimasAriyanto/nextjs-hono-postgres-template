@@ -139,7 +139,8 @@ export const BUTTON_SIZES = ['sm', 'default', 'lg'] as const;
 export const HEADER_BUTTON_LIMIT = 2;
 
 export const themeSchema = z.object({
-	colors: z.object({ primary: color, accent: color, background: color, foreground: color, muted: color }),
+	// The primary color is the one of the application settings
+	colors: z.object({ accent: color, background: color, foreground: color, muted: color }),
 	headerLayout: z.enum(HEADER_LAYOUTS),
 	footerLayout: z.enum(FOOTER_LAYOUTS),
 	megaMenu: z.boolean(),
@@ -167,7 +168,7 @@ export type TTheme = z.infer<typeof themeSchema>;
 
 /** Matches how the site looks before anyone touches the theme */
 export const DEFAULT_THEME: TTheme = {
-	colors: { primary: '', accent: '', background: '', foreground: '', muted: '' },
+	colors: { accent: '', background: '', foreground: '', muted: '' },
 	headerLayout: 'actions',
 	footerLayout: 'columns',
 	megaMenu: true,

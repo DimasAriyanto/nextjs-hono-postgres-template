@@ -4,12 +4,10 @@ import type { UseFormReturn } from 'react-hook-form';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
 import { useConvertCurrency } from '@/features/currency/hooks/use-currency';
 import { CURRENCY_DISPLAY_OPTIONS, LOCALE_OPTIONS } from '@/libs/dayjs';
 import { formatCurrency } from '@/libs/currency';
-import { CONTENT_LOCALES, type TUpdateSettingRequest } from '@/contracts';
-import { CONTENT_LOCALE_LABELS } from './content-locale-switcher';
+import type { TUpdateSettingRequest } from '@/contracts';
 
 const TIMEZONE_OPTIONS = [
 	{ value: 'UTC', label: 'UTC' },
@@ -144,43 +142,6 @@ export function RegionalTab({ form, isSaving }: RegionalTabProps) {
 								Preview: {formatCurrency(1000000, { currency: watchedCurrency, display: watchedCurrencyDisplay })}
 							</p>
 						)}
-						<FormMessage />
-					</FormItem>
-				)} />
-
-				<FormField control={form.control} name="default_content_locale" render={({ field }) => (
-					<FormItem>
-						<FormLabel>Default Language</FormLabel>
-						<Select value={field.value} onValueChange={field.onChange} disabled={isSaving}>
-							<FormControl>
-								<SelectTrigger className="w-full sm:w-80">
-									<SelectValue placeholder="Select default language" />
-								</SelectTrigger>
-							</FormControl>
-							<SelectContent>
-								{CONTENT_LOCALES.map((locale) => (
-									<SelectItem key={locale} value={locale}>{CONTENT_LOCALE_LABELS[locale]}</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<p className="text-sm text-muted-foreground">
-							Language shown to first-time visitors, and used whenever a page has no translation for their chosen language yet.
-						</p>
-						<FormMessage />
-					</FormItem>
-				)} />
-
-				<FormField control={form.control} name="language_switcher_enabled" render={({ field }) => (
-					<FormItem>
-						<div className="flex items-center justify-between rounded-md border border-input p-3 sm:w-80">
-							<div className="space-y-0.5">
-								<FormLabel>Language Switcher</FormLabel>
-								<p className="text-sm text-muted-foreground">Let visitors change the site language.</p>
-							</div>
-							<FormControl>
-								<Switch checked={field.value} onCheckedChange={field.onChange} disabled={isSaving} />
-							</FormControl>
-						</div>
 						<FormMessage />
 					</FormItem>
 				)} />

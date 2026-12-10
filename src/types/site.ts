@@ -51,7 +51,7 @@ export type TSiteFooter = {
 	tagline: string;
 };
 
-export type TSiteColors = { primary: string; accent: string; background: string; foreground: string; muted: string };
+export type TSiteColors = { accent: string; background: string; foreground: string; muted: string };
 
 export type TSite = {
 	header: TSiteHeader;

@@ -20,9 +20,6 @@
 		"terms": "Terms of Service",
 		"privacy": "Privacy Policy"
 	},
-	"banner": {
-		"goToSlide": "Go to slide {number}"
-	},
 	"contact": {
 		"title": "Contact Us",
 		"haveQuestion": "Have a question or need help? Here's how you can reach {appName}.",

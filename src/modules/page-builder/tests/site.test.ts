@@ -111,18 +111,18 @@ test('theme and information shape the public site', async () => {
 		...DEFAULT_THEME,
 		headerLayout: 'stacked',
 		showFooterMap: true,
-		colors: { ...DEFAULT_THEME.colors, primary: '#ff0000' },
+		colors: { ...DEFAULT_THEME.colors, accent: '#ff0000' },
 		headerButtons: [{ id: 'b1', label: 'Daftar', url: '/register', newTab: false, variant: 'default', size: 'sm' }],
 	});
 	await ok('PUT', '/site/information', { ...DEFAULT_INFORMATION, city: 'Depok', latitude: '-6.4', longitude: '106.8', tagline: 'Selalu ada' });
 
 	const site = await chrome();
-	assert.deepEqual([site.header.layout, site.header.buttons.length, site.colors.primary], ['stacked', 1, '#ff0000']);
+	assert.deepEqual([site.header.layout, site.header.buttons.length, site.colors.accent], ['stacked', 1, '#ff0000']);
 	assert.deepEqual([site.footer.address, site.footer.tagline], ['Depok', 'Selalu ada']);
 	assert.match(site.footer.mapUrl, /q=-6\.4,106\.8/);
 
 	// Colors end up in a style tag, so nothing but a color is accepted
-	await fails('PUT', '/site/theme', { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, primary: 'red}body{display:none' } }, 400, /./);
+	await fails('PUT', '/site/theme', { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, accent: 'red}body{display:none' } }, 400, /./);
 	await fails('PUT', '/site/information', { ...DEFAULT_INFORMATION, latitude: '200' }, 400, /coordinate/);
 });
 

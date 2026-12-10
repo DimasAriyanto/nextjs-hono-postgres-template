@@ -9,4 +9,3 @@ export { MenuBuilder } from './components/website/menu-builder';
 export { SeoManager } from './components/website/seo-manager';
 export { ThemeSettings } from './components/website/theme-settings';
 export { InformationSettings } from './components/website/information-settings';
-export { LanguageSettings } from './components/website/language-settings';

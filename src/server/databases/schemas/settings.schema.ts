@@ -7,7 +7,7 @@ import * as t from 'drizzle-orm/pg-core';
  * (e.g. social links) without needing a schema migration for every new field.
  *
  * `locale` distinguishes per-language rows for translatable content keys
- * (banners, WhatsApp texts) — an empty
+ * (the WhatsApp texts) — an empty
  * string means the row is global/shared across all content locales, which is
  * true for every other key.
  */

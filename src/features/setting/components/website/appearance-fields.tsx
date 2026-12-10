@@ -9,12 +9,12 @@ import type { TUpdateSettingRequest } from '@/contracts';
 
 const DEFAULT_PRIMARY_COLOR = '#171717';
 
-interface AppearanceTabProps {
+interface AppearanceFieldsProps {
 	form: UseFormReturn<TUpdateSettingRequest>;
 	isSaving: boolean;
 }
 
-export function AppearanceTab({ form, isSaving }: AppearanceTabProps) {
+export function AppearanceFields({ form, isSaving }: AppearanceFieldsProps) {
 	return (
 		<Card>
 			<CardContent className="pt-6 space-y-4">

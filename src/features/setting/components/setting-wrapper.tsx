@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Building2, Contact, GalleryHorizontal, Globe2, Loader2, Palette, Search } from 'lucide-react';
+import { Building2, Contact, Globe2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -11,19 +11,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Form } from '@/components/ui/form';
 import { PageHeader } from '@/components/page-header';
 import { useSettings, useUpdateSettings } from '@/features/setting/hooks/use-setting';
-import { useUploadImage, useUploadVideo } from '@/features/upload/hooks/use-upload';
+import { useUploadImage } from '@/features/upload/hooks/use-upload';
 import { toastUploadError } from '@/libs/toast';
 import { setAppCurrency, setAppCurrencyDisplay, setAppLocale, setAppTimezone } from '@/libs/dayjs';
-import { CONTENT_LOCALES, DEFAULT_CONTENT_LOCALE, updateSettingSchema, type TBannerItem, type TContentLocale, type TUpdateSettingRequest } from '@/contracts';
-import type { PendingBannerFile } from '@/components/banner-input';
-import { AppearanceTab } from './tabs/appearance-tab';
-import { BannerTab } from './tabs/banner-tab';
+import { updateSettingSchema, type TUpdateSettingRequest } from '@/contracts';
 import { ContactTab } from './tabs/contact-tab';
 import { GeneralTab } from './tabs/general-tab';
 import { RegionalTab } from './tabs/regional-tab';
-import { SeoTab } from './tabs/seo-tab';
-
-const EMPTY_BANNER_PENDING_FILES: Record<TContentLocale, Record<number, PendingBannerFile>> = { id: {}, en: {} };
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -33,17 +27,12 @@ export function SettingWrapper() {
 
 	const [logoFiles, setLogoFiles] = useState<File[]>([]);
 	const [replacingLogo, setReplacingLogo] = useState(false);
-	const [ogImageFiles, setOgImageFiles] = useState<File[]>([]);
-	const [replacingOgImage, setReplacingOgImage] = useState(false);
-	const [contentLocale, setContentLocale] = useState<TContentLocale>(DEFAULT_CONTENT_LOCALE);
-	const [bannerPendingFiles, setBannerPendingFiles] = useState(EMPTY_BANNER_PENDING_FILES);
-
 	const updateMutation = useUpdateSettings();
 	const uploadImageMutation = useUploadImage();
-	const uploadVideoMutation = useUploadVideo();
 
 	const form = useForm<TUpdateSettingRequest>({
 		resolver: zodResolver(updateSettingSchema),
+		// The website settings have screens of their own, so they are neither loaded nor sent here
 		defaultValues: {
 			app_name: '',
 			description: '',
@@ -51,28 +40,11 @@ export function SettingWrapper() {
 			contact_email: '',
 			contact_phone: '',
 			address: '',
-			social_links: [],
-			maps_url: '',
 			business_hours: [],
 			timezone: '',
 			locale: '',
 			currency: '',
 			currency_display: 'code',
-			primary_color: '',
-			banner_display_mode: 'carousel',
-			default_content_locale: DEFAULT_CONTENT_LOCALE,
-			language_switcher_enabled: true,
-			ga_id: '',
-			gtm_id: '',
-			google_site_verification: '',
-			og_image_url: '',
-			whatsapp_enabled: true,
-			translations: {
-				banners: { id: [], en: [] },
-				whatsapp_welcome_message: { id: '', en: '' },
-				whatsapp_greetings: { id: [], en: [] },
-				whatsapp_quick_replies: { id: [], en: [] },
-			},
 		},
 		values: settings
 			? {
@@ -82,23 +54,11 @@ export function SettingWrapper() {
 				contact_email: settings.contact_email ?? '',
 				contact_phone: settings.contact_phone ?? '',
 				address: settings.address ?? '',
-				social_links: settings.social_links,
-				maps_url: settings.maps_url ?? '',
 				business_hours: settings.business_hours,
 				timezone: settings.timezone,
 				locale: settings.locale,
 				currency: settings.currency,
 				currency_display: settings.currency_display,
-				primary_color: settings.primary_color ?? '',
-				banner_display_mode: settings.banner_display_mode,
-				default_content_locale: settings.default_content_locale,
-				language_switcher_enabled: settings.language_switcher_enabled,
-				ga_id: settings.ga_id ?? '',
-				gtm_id: settings.gtm_id ?? '',
-				google_site_verification: settings.google_site_verification ?? '',
-				og_image_url: settings.og_image_url ?? '',
-				whatsapp_enabled: settings.whatsapp_enabled ?? true,
-				translations: settings.translations,
 			}
 			: undefined,
 	});
@@ -113,7 +73,6 @@ export function SettingWrapper() {
 
 	const onSubmit = async (values: TUpdateSettingRequest) => {
 		let logoUrl = values.logo_url;
-		let ogImageUrl = values.og_image_url;
 
 		if (logoFiles[0]) {
 			try {
@@ -125,24 +84,12 @@ export function SettingWrapper() {
 			}
 		}
 
-		if (ogImageFiles[0]) {
-			try {
-				const res = await uploadImageMutation.mutateAsync({ file: ogImageFiles[0], folder: 'settings' });
-				ogImageUrl = res.data.url;
-			} catch (err) {
-				toastUploadError(err, 'OG image');
-				return;
-			}
-		}
-
 		updateMutation.mutate(
-			{ ...values, logo_url: logoUrl, og_image_url: ogImageUrl },
+			{ ...values, logo_url: logoUrl },
 			{
 				onSuccess: () => {
 					setLogoFiles([]);
 					setReplacingLogo(false);
-					setOgImageFiles([]);
-					setReplacingOgImage(false);
 					toast.success('Settings updated', { description: 'Your settings have been updated successfully.' });
 				},
 				onError: (err) => toast.error('Failed to update settings', { description: err.message }),
@@ -150,49 +97,7 @@ export function SettingWrapper() {
 		);
 	};
 
-	// Banner media is picked but left un-uploaded until Save (unlike logo/OG image, an empty
-	// banner's image_url fails schema validation, so pending files must be resolved to real
-	// URLs *before* react-hook-form's zodResolver runs — otherwise handleSubmit's validation
-	// gate rejects the row and `onSubmit` above never runs).
-	const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-		e.preventDefault();
-
-		const hasPendingBanners = CONTENT_LOCALES.some((locale) => Object.keys(bannerPendingFiles[locale]).length > 0);
-
-		if (hasPendingBanners) {
-			const currentBanners = form.getValues('translations.banners');
-			const nextBanners: Record<TContentLocale, TBannerItem[]> = {
-				id: currentBanners?.id ?? [],
-				en: currentBanners?.en ?? [],
-			};
-
-			for (const locale of CONTENT_LOCALES) {
-				const pendingEntries = Object.entries(bannerPendingFiles[locale]);
-				if (pendingEntries.length === 0) continue;
-
-				const list = [...(nextBanners[locale] ?? [])];
-				for (const [idxStr, pending] of pendingEntries) {
-					const idx = Number(idxStr);
-					const mutation = pending.mediaType === 'video' ? uploadVideoMutation : uploadImageMutation;
-					try {
-						const res = await mutation.mutateAsync({ file: pending.file, folder: 'banners' });
-						list[idx] = { ...list[idx], image_url: res.data.url, media_type: pending.mediaType };
-					} catch (err) {
-						toastUploadError(err, 'banner media');
-						return;
-					}
-				}
-				nextBanners[locale] = list;
-			}
-
-			form.setValue('translations.banners', nextBanners, { shouldDirty: true });
-			setBannerPendingFiles(EMPTY_BANNER_PENDING_FILES);
-		}
-
-		await form.handleSubmit(onSubmit)(e);
-	};
-
-	const isSaving = updateMutation.isPending || uploadImageMutation.isPending || uploadVideoMutation.isPending;
+	const isSaving = updateMutation.isPending || uploadImageMutation.isPending;
 
 	if (isLoading) {
 		return (
@@ -214,11 +119,11 @@ export function SettingWrapper() {
 			<PageHeader
 				breadcrumbs={[{ label: 'Dashboard', href: '/gundala-admin/d' }, { label: 'Settings' }]}
 				title="Settings"
-				description="Manage general application information, contact details and regional preferences."
+				description="Your business profile and regional rules. Settings of the public website are under Website."
 			/>
 
 			<Form {...form}>
-				<form onSubmit={handleFormSubmit} className="space-y-4">
+				<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
 					<Tabs defaultValue="general">
 						<div className="overflow-x-auto pb-1 -mb-1">
 							<TabsList className="w-max min-w-full justify-start">
@@ -233,18 +138,6 @@ export function SettingWrapper() {
 								<TabsTrigger value="regional" className="gap-1.5">
 									<Globe2 className="size-3.5 shrink-0" />
 									<span>Regional</span>
-								</TabsTrigger>
-								<TabsTrigger value="appearance" className="gap-1.5">
-									<Palette className="size-3.5 shrink-0" />
-									<span>Appearance</span>
-								</TabsTrigger>
-								<TabsTrigger value="banner" className="gap-1.5">
-									<GalleryHorizontal className="size-3.5 shrink-0" />
-									<span>Banner</span>
-								</TabsTrigger>
-								<TabsTrigger value="seo" className="gap-1.5">
-									<Search className="size-3.5 shrink-0" />
-									<span>SEO</span>
 								</TabsTrigger>
 							</TabsList>
 						</div>
@@ -262,45 +155,18 @@ export function SettingWrapper() {
 						</TabsContent>
 
 						<TabsContent value="contact">
-							<ContactTab form={form} isSaving={isSaving} contentLocale={contentLocale} onContentLocaleChange={setContentLocale} />
+							<ContactTab form={form} isSaving={isSaving} />
 						</TabsContent>
 
 						<TabsContent value="regional">
 							<RegionalTab form={form} isSaving={isSaving} />
-						</TabsContent>
-
-						<TabsContent value="appearance">
-							<AppearanceTab form={form} isSaving={isSaving} />
-						</TabsContent>
-
-						<TabsContent value="banner">
-							<BannerTab
-								form={form}
-								isSaving={isSaving}
-								contentLocale={contentLocale}
-								onContentLocaleChange={setContentLocale}
-								pendingFiles={bannerPendingFiles[contentLocale]}
-								onPendingFilesChange={(files) => setBannerPendingFiles((prev) => ({ ...prev, [contentLocale]: files }))}
-							/>
-						</TabsContent>
-
-						<TabsContent value="seo">
-							<SeoTab
-								form={form}
-								isSaving={isSaving}
-								settings={settings}
-								ogImageFiles={ogImageFiles}
-								onOgImageFilesChange={setOgImageFiles}
-								replacingOgImage={replacingOgImage}
-								onReplacingOgImageChange={setReplacingOgImage}
-							/>
 						</TabsContent>
 					</Tabs>
 
 					<div className="flex justify-end">
 						<Button type="submit" size="sm" disabled={isSaving}>
 							{isSaving
-								? <><Loader2 className="size-4 mr-1.5 animate-spin" />{uploadImageMutation.isPending || uploadVideoMutation.isPending ? 'Uploading...' : 'Saving...'}</>
+								? <><Loader2 className="size-4 mr-1.5 animate-spin" />{uploadImageMutation.isPending ? 'Uploading...' : 'Saving...'}</>
 								: 'Save Changes'
 							}
 						</Button>

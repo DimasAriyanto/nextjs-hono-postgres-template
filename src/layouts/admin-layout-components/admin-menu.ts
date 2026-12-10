@@ -2,9 +2,13 @@
 
 import { usePathname } from "next/navigation"
 import {
+  ChartLine,
   Globe,
+  Languages,
   LayoutDashboard,
+  Palette,
   Settings,
+  Share2,
   Shield,
   Users,
 } from "lucide-react"
@@ -20,7 +24,7 @@ type MenuArea = "website"
 type MenuGroup = {
   label: string
   area?: MenuArea
-  items: (NavItem & { permission: TMenuPermissionKey })[]
+  items: (NavItem & { permission: TMenuPermissionKey; replaces?: string })[]
 }
 
 /** `group` is the heading above the area's link in the main sidebar, `heading` names it in breadcrumbs */
@@ -58,6 +62,16 @@ const coreMenuGroups: MenuGroup[] = [
     ],
   },
   {
+    label: "Website settings",
+    area: "website",
+    items: [
+      { title: "Appearance", url: "/gundala-admin/d/appearance", icon: Palette, permission: "menu.settings.view" },
+      { title: "Contact & Social", url: "/gundala-admin/d/contact-social", icon: Share2, permission: "menu.settings.view" },
+      { title: "Analytics & Sharing", url: "/gundala-admin/d/analytics", icon: ChartLine, permission: "menu.settings.view" },
+      { title: "Languages", url: "/gundala-admin/d/languages", icon: Languages, permission: "menu.settings.view" },
+    ],
+  },
+  {
     label: "Settings",
     items: [
       {
@@ -70,7 +84,8 @@ const coreMenuGroups: MenuGroup[] = [
   },
 ]
 
-// Merges the entries of installed modules into the core menu. New groups go above "Settings".
+// Merges the entries of installed modules into the core menu. New groups go above the core's
+// website and application settings.
 function withModuleMenu(groups: MenuGroup[]): MenuGroup[] {
   const result = groups.map((group) => ({ ...group, items: [...group.items] }))
 
@@ -81,7 +96,7 @@ function withModuleMenu(groups: MenuGroup[]): MenuGroup[] {
     let group = result.find((candidate) => candidate.label === label && candidate.area === area)
     if (!group) {
       group = { label, area, items: [] }
-      const settingsIndex = result.findIndex((candidate) => candidate.label === "Settings")
+      const settingsIndex = result.findIndex((candidate) => ["Website settings", "Settings"].includes(candidate.label))
       result.splice(settingsIndex === -1 ? result.length : settingsIndex, 0, group)
     }
     const position = added.get(group) ?? 0
@@ -119,8 +134,10 @@ export function useAdminMenu() {
   const { role, permissions } = useAuthContext()
   const can = (key: TMenuPermissionKey) => role === "admin" || (permissions ?? []).includes(key)
 
+  const replaced = new Set(menuGroups.flatMap((group) => group.items).filter((item) => can(item.permission)).map((item) => item.replaces))
+
   const visibleGroups = menuGroups
-    .map((group) => ({ ...group, items: group.items.filter((item) => can(item.permission)) }))
+    .map((group) => ({ ...group, items: group.items.filter((item) => can(item.permission) && !replaced.has(item.url)) }))
     .filter((group) => group.items.length > 0)
 
   const current = visibleGroups

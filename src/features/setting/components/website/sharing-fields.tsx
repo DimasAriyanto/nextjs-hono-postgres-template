@@ -9,7 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { FileUpload } from '@/components/ui/file-upload';
 import type { TSetting, TUpdateSettingRequest } from '@/contracts';
 
-interface SeoTabProps {
+interface SharingFieldsProps {
 	form: UseFormReturn<TUpdateSettingRequest>;
 	isSaving: boolean;
 	settings: TSetting | undefined;
@@ -19,7 +19,7 @@ interface SeoTabProps {
 	onReplacingOgImageChange: (replacing: boolean) => void;
 }
 
-export function SeoTab({ form, isSaving, settings, ogImageFiles, onOgImageFilesChange, replacingOgImage, onReplacingOgImageChange }: SeoTabProps) {
+export function SharingFields({ form, isSaving, settings, ogImageFiles, onOgImageFilesChange, replacingOgImage, onReplacingOgImageChange }: SharingFieldsProps) {
 	return (
 		<Card>
 			<CardContent className="pt-6 space-y-4">
