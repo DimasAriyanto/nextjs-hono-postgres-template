@@ -16,6 +16,16 @@ import {
 	updatePageSchema,
 	updatePostSchema,
 } from '../contracts';
+import {
+	createMenuGroupSchema,
+	informationSchema,
+	menuReferenceQuerySchema,
+	saveMenuItemsSchema,
+	saveSeoSchema,
+	siteQuerySchema,
+	themeSchema,
+	updateMenuGroupSchema,
+} from '../site-contracts';
 import { validateJson, validateParam, validateQuery } from '@/server/http/validators/helper';
 
 export const createPageRequest = validateJson(createPageSchema);
@@ -34,3 +44,11 @@ export const updateAssetRequest = validateJson(updateAssetSchema);
 export const publicPageQuery = validateQuery(publicPageQuerySchema);
 export const publicListQuery = validateQuery(publicListQuerySchema);
 export const pageIdParam = validateParam(idParamSchema);
+export const createMenuGroupRequest = validateJson(createMenuGroupSchema);
+export const updateMenuGroupRequest = validateJson(updateMenuGroupSchema);
+export const saveMenuItemsRequest = validateJson(saveMenuItemsSchema);
+export const menuReferenceQuery = validateQuery(menuReferenceQuerySchema);
+export const saveSeoRequest = validateJson(saveSeoSchema);
+export const themeRequest = validateJson(themeSchema);
+export const informationRequest = validateJson(informationSchema);
+export const siteQuery = validateQuery(siteQuerySchema);

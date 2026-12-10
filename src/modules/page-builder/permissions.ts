@@ -9,4 +9,10 @@ export default [
 	{ key: 'menu.album.manage', menu: 'Album', action: 'manage' },
 	{ key: 'menu.download.view', menu: 'Download', action: 'view' },
 	{ key: 'menu.download.manage', menu: 'Download', action: 'manage' },
+	{ key: 'menu.navigation.view', menu: 'Navigation', action: 'view' },
+	{ key: 'menu.navigation.manage', menu: 'Navigation', action: 'manage' },
+	{ key: 'menu.seo.view', menu: 'Seo', action: 'view' },
+	{ key: 'menu.seo.manage', menu: 'Seo', action: 'manage' },
+	{ key: 'menu.appearance.view', menu: 'Appearance', action: 'view' },
+	{ key: 'menu.appearance.manage', menu: 'Appearance', action: 'manage' },
 ] as const;

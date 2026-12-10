@@ -20,6 +20,8 @@ import {
 import { resolveBlocks, toPostCard } from './blocks';
 import { categoryRepository } from './content-repository';
 import { pageRepository, type TEntryFilter } from './repository';
+import { resolveSeo } from './site-service';
+import { seoRepository } from './site-repository';
 import type { TSelectPage } from './schema';
 
 type TCreateEntry = Partial<TCreatePageRequest> &
@@ -198,6 +200,7 @@ class EntryService {
 	async remove(id: string) {
 		await this.findOrFail(id);
 		await pageRepository.delete(id);
+		await seoRepository.deleteForTarget(id);
 	}
 
 	/** `null` when nothing is published at that address */
@@ -205,9 +208,10 @@ class EntryService {
 		const found = await this.findPublic(target, locale);
 		if (!found) return null;
 
-		const { title, slug, locale: language, is_home, seo_description, published_at, document } = found;
+		const { id, title, slug, locale: language, is_home, seo_description, published_at, document } = found;
+		const [blocks, seo] = await Promise.all([resolveBlocks(document, language), resolveSeo(language, this.type, id)]);
 
-		return { title, slug, locale: language, is_home, seo_description, published_at, document, blocks: await resolveBlocks(document, language) };
+		return { title, slug, locale: language, is_home, seo_description, published_at, document, blocks, seo };
 	}
 
 	/** A post also carries what its own page shows around the content */
@@ -221,6 +225,7 @@ class EntryService {
 		return {
 			...post,
 			blocks: await resolveBlocks(post.document, post.locale),
+			seo: await resolveSeo(post.locale, 'post', id),
 			cover_url,
 			category: category_name && category_slug ? { name: category_name, slug: category_slug } : null,
 			related: related.rows.map(toPostCard),

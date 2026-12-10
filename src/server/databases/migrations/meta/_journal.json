@@ -127,6 +127,13 @@
       "when": 1796879662401,
       "tag": "0017_first_baron_zemo",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796884702177,
+      "tag": "0018_aspiring_mariko_yashida",
+      "breakpoints": true
     }
   ]
 }

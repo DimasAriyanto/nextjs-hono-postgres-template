@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { getContentLocale } from '@/features/setting/apis/get-content-locale';
 import { getPublicPost } from '@/modules/page-builder/ui/apis/page.api';
 import { PageRenderer } from '@/modules/page-builder/ui/components/page-renderer';
+import { toMetadata } from '@/modules/page-builder/ui/seo-metadata';
 import { formatDay, PostCards } from '@/modules/page-builder/ui/components/render/content';
 
 type TProps = { params: Promise<{ slug: string }> };
@@ -16,12 +17,7 @@ export async function generateMetadata({ params }: TProps): Promise<Metadata> {
 	const post = await loadPost((await params).slug);
 	if (!post) return {};
 
-	return {
-		title: post.title,
-		description: post.seo_description ?? undefined,
-		alternates: { canonical: `/posts/${post.slug}` },
-		openGraph: { type: 'article', title: post.title, images: post.cover_url ? [post.cover_url] : undefined },
-	};
+	return toMetadata(post, `/posts/${post.slug}`, post.cover_url);
 }
 
 export default async function PublicPostPage({ params }: TProps) {

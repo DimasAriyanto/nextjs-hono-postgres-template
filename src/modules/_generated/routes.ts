@@ -10,6 +10,9 @@ import { categoriesRoutes } from '@/modules/page-builder/server/routes';
 import { albumsRoutes } from '@/modules/page-builder/server/routes';
 import { downloadsRoutes } from '@/modules/page-builder/server/routes';
 import { mediaRoutes } from '@/modules/page-builder/server/routes';
+import { menusRoutes } from '@/modules/page-builder/server/routes';
+import { seoRoutes } from '@/modules/page-builder/server/routes';
+import { siteRoutes } from '@/modules/page-builder/server/routes';
 import { paymentsRoutes } from '@/modules/payment/server/routes';
 import { productsRoutes } from '@/modules/product/server/routes';
 import { productCategoriesRoutes } from '@/modules/product/server/category.routes';
@@ -25,6 +28,9 @@ export const moduleRoutes = new Hono()
 	.route('/albums', albumsRoutes)
 	.route('/download-collections', downloadsRoutes)
 	.route('/media', mediaRoutes)
+	.route('/menus', menusRoutes)
+	.route('/seo', seoRoutes)
+	.route('/site', siteRoutes)
 	.route('/payments', paymentsRoutes)
 	.route('/products', productsRoutes)
 	.route('/product-categories', productCategoriesRoutes)

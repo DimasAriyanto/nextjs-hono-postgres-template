@@ -3,7 +3,6 @@
 import { useState, useEffect, forwardRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { Menu, X, User, LogOut, ChevronDown, LayoutDashboard } from 'lucide-react';
@@ -21,6 +20,9 @@ import { useProfile, useLogout } from '@/features/auth/hooks/use-auth';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import type { TSetting } from '@/contracts';
+import type { TSiteHeader, TSiteLink } from '@/types/site';
+import { cn } from '@/libs/utils';
+import { SiteButtons, SiteNav, SiteNavList } from './header/site-nav';
 
 // ── Avatar trigger ─────────────────────────────────────────────────────────────
 
@@ -139,10 +141,6 @@ const NAV_ITEMS = [
 	{ href: '/#gallery', labelKey: 'gallery' },
 ] as const;
 
-function isNavActive(pathname: string, href: string) {
-	return pathname === href || pathname.startsWith(`${href}/`);
-}
-
 // ── Brand ──────────────────────────────────────────────────────────────────────
 
 function Brand({ appName, logoUrl, className }: { appName: string; logoUrl?: string | null; className?: string }) {
@@ -160,15 +158,15 @@ function Brand({ appName, logoUrl, className }: { appName: string; logoUrl?: str
 
 interface AppHeaderProps {
 	settings?: TSetting;
+	site?: TSiteHeader;
 }
 
-export const AppHeader = ({ settings }: AppHeaderProps) => {
+export const AppHeader = ({ settings, site }: AppHeaderProps) => {
 	const [mobileOpen, setMobileOpen] = useState(false);
 	const [menuAnimating, setMenuAnimating] = useState(false);
 
 	const { data: profileData } = useProfile();
 	const { mutate: logout } = useLogout();
-	const pathname = usePathname();
 	const t = useTranslations('nav');
 
 	const handleLogout = () => {
@@ -207,56 +205,60 @@ export const AppHeader = ({ settings }: AppHeaderProps) => {
 	const displayName = user?.email ?? '';
 	const avatarUrl = user?.avatar_url;
 
+	const layout = site?.layout ?? 'actions';
+	const links: TSiteLink[] = site?.main.length
+		? site.main
+		: NAV_ITEMS.map((item) => ({ id: item.href, title: t(item.labelKey), description: '', href: item.href, newTab: false, mega: false, children: [] }));
+	const secondary = layout === 'stacked' ? (site?.secondary ?? []) : [];
+
+	const account = user ? (
+		isAdmin ? (
+			<AdminMenu name={displayName} avatarUrl={avatarUrl} onLogout={handleLogout} />
+		) : (
+			<UserMenu name={displayName} avatarUrl={avatarUrl} onLogout={handleLogout} />
+		)
+	) : (
+		<>
+			<Button variant="outline" asChild size="sm">
+				<Link href="/login">{t('login')}</Link>
+			</Button>
+			<Button asChild size="sm">
+				<Link href="/register">{t('register')}</Link>
+			</Button>
+		</>
+	);
+
 	return (
-		<header className="sticky top-0 z-50 w-full">
+		<header className={cn('z-50 w-full', site?.sticky === false ? 'relative' : 'sticky top-0')}>
+			{layout === 'stacked' && (settings?.contact_phone || settings?.contact_email || secondary.length > 0) && (
+				<div className="bg-muted text-muted-foreground border-b border-border text-xs">
+					<div className="container mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 md:px-6">
+						<p className="flex flex-wrap gap-4">
+							{settings?.contact_phone && <a href={`tel:${settings.contact_phone}`}>{settings.contact_phone}</a>}
+							{settings?.contact_email && <a href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a>}
+						</p>
+						{secondary.length > 0 && <SiteNav items={secondary} className="hidden gap-4 text-xs md:flex" />}
+					</div>
+				</div>
+			)}
 			<div className="border-b border-border bg-background/80 backdrop-blur-md">
-				<div className="container mx-auto px-4 md:px-6 flex items-center justify-between h-16">
+				<div className={cn('container mx-auto px-4 md:px-6 flex items-center justify-between gap-4 h-16', layout === 'centered' && 'md:justify-end md:relative')}>
 
 					{/* Logo */}
-					<Link href="/" className="hover:opacity-80 transition-opacity">
+					<Link href="/" className={cn('hover:opacity-80 transition-opacity', layout === 'centered' && 'md:absolute md:left-1/2 md:-translate-x-1/2')}>
 						<Brand appName={appName} logoUrl={settings?.logo_url} />
 					</Link>
 
 					{/* Desktop nav */}
-					<nav className="hidden md:flex items-center gap-6 text-sm font-medium">
-						{NAV_ITEMS.map((item) => {
-							const active = isNavActive(pathname, item.href);
-							return (
-								<Link
-									key={item.href}
-									href={item.href}
-									className={`border-b-2 py-1 transition-colors ${
-										active
-											? 'border-primary text-foreground'
-											: 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
-									}`}
-								>
-									{t(item.labelKey)}
-								</Link>
-							);
-						})}
-					</nav>
+					{(layout === 'actions' || layout === 'stacked') && <SiteNav items={links} className="hidden md:flex" />}
 
 					{/* Desktop right */}
-					<div className="hidden md:flex items-center gap-3">
+					<div className={cn('hidden md:flex items-center gap-3', layout === 'classic' && 'ml-auto')}>
+						{layout === 'classic' && <SiteNav items={links} className="mr-3" />}
+						{site && <SiteButtons buttons={site.buttons} />}
 						{settings?.language_switcher_enabled !== false && <LanguageSwitcher />}
 						<ThemeToggle />
-						{user ? (
-							isAdmin ? (
-								<AdminMenu name={displayName} avatarUrl={avatarUrl} onLogout={handleLogout} />
-							) : (
-								<UserMenu name={displayName} avatarUrl={avatarUrl} onLogout={handleLogout} />
-							)
-						) : (
-							<>
-								<Button variant="outline" asChild size="sm">
-									<Link href="/login">{t('login')}</Link>
-								</Button>
-								<Button asChild size="sm">
-									<Link href="/register">{t('register')}</Link>
-								</Button>
-							</>
-						)}
+						{account}
 					</div>
 
 					{/* Mobile right */}
@@ -266,12 +268,14 @@ export const AppHeader = ({ settings }: AppHeaderProps) => {
 						<Button
 							variant="ghost"
 							size="icon"
+							aria-label="Menu"
 							onClick={() => setMobileOpen(!mobileOpen)}
 						>
 							{mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
 						</Button>
 					</div>
 				</div>
+				{layout === 'centered' && <SiteNav items={links} className="container mx-auto hidden justify-center px-6 pb-2 md:flex" />}
 			</div>
 
 			{/* Mobile menu */}
@@ -292,20 +296,9 @@ export const AppHeader = ({ settings }: AppHeaderProps) => {
 								</Button>
 							</div>
 
-							<div className="px-6 py-6 space-y-3">
-								{NAV_ITEMS.map((item) => {
-									const active = isNavActive(pathname, item.href);
-									return (
-										<Button
-											key={item.href}
-											variant={active ? 'secondary' : 'ghost'}
-											asChild
-											className="w-full justify-start h-11"
-										>
-											<Link href={item.href} onClick={() => setMobileOpen(false)}>{t(item.labelKey)}</Link>
-										</Button>
-									);
-								})}
+							<div className="h-[calc(100vh-77px)] overflow-y-auto px-6 py-6 space-y-3">
+								<SiteNavList items={[...links, ...secondary]} onNavigate={() => setMobileOpen(false)} />
+								{site && <SiteButtons buttons={site.buttons} className="h-11 w-full" onNavigate={() => setMobileOpen(false)} />}
 
 								{user ? (
 									<>

@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createMenuItem, moveItem, stepItem } from '@/modules/page-builder/ui/menu-tree';
+import { DEFAULT_INFORMATION, DEFAULT_THEME, type TMenuItem } from '@/modules/page-builder/site-contracts';
+import { call, createUser, fails, ok } from '../../../../tests/helpers';
+
+let next = 0;
+const item = (title: string, extra: Partial<TMenuItem> = {}): TMenuItem => ({ ...createMenuItem(), id: `i${++next}`, title, link_type: 'custom', url: '/contact', ...extra });
+const group = (placement: string, extra: object = {}) => ok('POST', '/menus', { title: placement, locale: 'id', placement, description: '', is_active: true, ...extra });
+const chrome = async (locale = 'id') => (await call('GET', `/site/public?locale=${locale}`)).data;
+const heading = {
+	id: 's1',
+	settings: { background: 'none', padding: 'md', width: 'contained' },
+	columns: [{ id: 'c1', width: { desktop: 12, tablet: 12, mobile: 12 }, elements: [{ id: 'e1', type: 'heading', settings: { align: 'left' }, content: { text: 'Isi', level: 1 } }] }],
+};
+const publishedPage = async (title: string) => {
+	const page = await ok('POST', '/pages', { title, locale: 'id', is_home: false });
+	await ok('PUT', `/pages/${page.id}/document`, { revision: page.revision, document: { sections: [heading] } });
+	return ok('POST', `/pages/${page.id}/publish`);
+};
+
+test('without any setup the site keeps its own header and footer', async () => {
+	const site = await chrome();
+	assert.deepEqual([site.header.main, site.header.layout, site.footer.layout], [[], 'actions', 'columns']);
+	assert.deepEqual(site.metadata, {});
+});
+
+test('a menu shows only what visitors can open', async () => {
+	const draft = await ok('POST', '/pages', { title: 'Rahasia', locale: 'id', is_home: false });
+	const live = await publishedPage('Profil');
+	const menu = await group('header-main');
+	await fails('POST', '/menus', { title: 'Lain', locale: 'id', placement: 'header-main', description: '', is_active: true }, 400, /already sits there/);
+
+	const items = [
+		item('Profil', { link_type: 'page', target_id: live.id, url: '' }),
+		item('Rahasia', { link_type: 'page', target_id: draft.id, url: '' }),
+		item('Disembunyikan', { visible: false }),
+		item('Judul kosong', { link_type: 'heading', url: '' }),
+		item('Lainnya', { link_type: 'heading', url: '', submenu: 'mega', children: [item('Kontak')] }),
+	];
+	await ok('PUT', `/menus/${menu.id}/items`, { revision: menu.revision, items });
+
+	const { main } = (await chrome()).header;
+	assert.deepEqual(main.map((link: { title: string; href: string | null }) => [link.title, link.href]), [['Profil', '/profil'], ['Lainnya', null]]);
+	assert.equal(main[1].mega, true);
+	// Another language falls back to the default one
+	assert.equal((await chrome('en')).header.main.length, 2);
+
+	await fails('PUT', `/menus/${menu.id}/items`, { revision: menu.revision, items: [] }, 400, /changed somewhere else/);
+});
+
+test('menu items are checked', async () => {
+	const menu = await group('footer-main');
+	const save = (items: unknown[]) => fails('PUT', `/menus/${menu.id}/items`, { revision: menu.revision, items }, 400, /./);
+
+	await save([item('x', { url: 'javascript:alert(1)' })]);
+	await save([item('x', { link_type: 'page', target_id: null })]);
+	await save([item('a', { children: [item('b', { children: [item('c', { children: [item('d')] })] })] })]);
+});
+
+test('the tree moves items without nesting too deep', () => {
+	const [a, b, c] = [item('a'), item('b'), item('c')];
+	const titles = (items: TMenuItem[]): unknown[] => items.map((entry) => (entry.children.length ? [entry.title, titles(entry.children)] : entry.title));
+	const tree = [a, b, c];
+
+	assert.deepEqual(titles(stepItem(tree, b.id, 'up')!), ['b', 'a', 'c']);
+	assert.deepEqual(titles(stepItem(tree, b.id, 'indent')!), [['a', ['b']], 'c']);
+	assert.equal(stepItem(tree, a.id, 'indent'), null);
+
+	const nested = moveItem(moveItem(tree, b.id, a.id, 'inside')!, c.id, b.id, 'inside')!;
+	assert.deepEqual(titles(nested), [['a', [['b', ['c']]]]]);
+	assert.deepEqual(titles(stepItem(nested, c.id, 'outdent')!), [['a', ['b', 'c']]]);
+	assert.equal(moveItem(nested, a.id, c.id, 'inside'), null);
+	assert.equal(moveItem([item('d'), ...nested], a.id, 'missing', 'before'), null);
+	const d = item('d');
+	assert.equal(moveItem([d, ...nested], d.id, c.id, 'inside'), null);
+});
+
+test('SEO settings of a page fill in from the global ones', async () => {
+	const page = await publishedPage('Layanan Kami');
+	const base = {
+		locale: 'id', meta_title: '', meta_description: '', keywords: '', canonical_url: '',
+		og_title: '', og_description: '', twitter_title: '', twitter_description: '', indexable: true, followable: true,
+	};
+	const publicPage = async () => (await call('GET', '/pages/public/slug/layanan-kami?locale=id')).data;
+	assert.equal((await publicPage()).seo, null);
+
+	await ok('PUT', '/seo', { ...base, target_type: 'global', target_id: null, keywords: 'umum', meta_description: 'Situs kami' });
+	assert.deepEqual([(await publicPage()).seo.keywords, (await publicPage()).seo.meta_description], ['umum', '']);
+	assert.equal((await chrome()).metadata.description, 'Situs kami');
+
+	await ok('PUT', '/seo', { ...base, target_type: 'page', target_id: page.id, meta_title: 'Judul SEO' });
+	await ok('PUT', '/seo', { ...base, target_type: 'page', target_id: page.id, meta_title: 'Judul Baru', indexable: false });
+	assert.equal((await ok('GET', '/seo')).length, 2);
+	assert.deepEqual([(await publicPage()).seo.meta_title, (await publicPage()).seo.indexable], ['Judul Baru', false]);
+
+	const paths = (await call('GET', '/site/public/sitemap')).data.map((entry: { path: string }) => entry.path);
+	assert.ok(paths.includes('/profil'));
+	assert.ok(!paths.includes('/layanan-kami') && !paths.includes('/rahasia'));
+
+	await fails('PUT', '/seo', { ...base, target_type: 'post', target_id: page.id }, 400, /same language/);
+	await fails('PUT', '/seo', { ...base, target_type: 'global', target_id: page.id }, 400, /./);
+
+	// Deleting the page takes its settings with it
+	await ok('DELETE', `/pages/${page.id}`);
+	assert.equal((await ok('GET', '/seo')).length, 1);
+});
+
+test('theme and information shape the public site', async () => {
+	await ok('PUT', '/site/theme', {
+		...DEFAULT_THEME,
+		headerLayout: 'stacked',
+		showFooterMap: true,
+		colors: { ...DEFAULT_THEME.colors, primary: '#ff0000' },
+		headerButtons: [{ id: 'b1', label: 'Daftar', url: '/register', newTab: false, variant: 'default', size: 'sm' }],
+	});
+	await ok('PUT', '/site/information', { ...DEFAULT_INFORMATION, city: 'Depok', latitude: '-6.4', longitude: '106.8', tagline: 'Selalu ada' });
+
+	const site = await chrome();
+	assert.deepEqual([site.header.layout, site.header.buttons.length, site.colors.primary], ['stacked', 1, '#ff0000']);
+	assert.deepEqual([site.footer.address, site.footer.tagline], ['Depok', 'Selalu ada']);
+	assert.match(site.footer.mapUrl, /q=-6\.4,106\.8/);
+
+	// Colors end up in a style tag, so nothing but a color is accepted
+	await fails('PUT', '/site/theme', { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, primary: 'red}body{display:none' } }, 400, /./);
+	await fails('PUT', '/site/information', { ...DEFAULT_INFORMATION, latitude: '200' }, 400, /coordinate/);
+});
+
+test('navigation, SEO and appearance have their own permissions', async () => {
+	const editor = await createUser('menu-editor', ['menu.navigation.view']);
+	assert.equal((await call('GET', '/menus', undefined, editor)).status, 200);
+	assert.equal((await call('POST', '/menus', { title: 'x', locale: 'en', placement: 'header-main', description: '', is_active: true }, editor)).status, 403);
+	assert.equal((await call('GET', '/seo', undefined, editor)).status, 403);
+	assert.equal((await call('GET', '/site/theme', undefined, editor)).status, 403);
+});

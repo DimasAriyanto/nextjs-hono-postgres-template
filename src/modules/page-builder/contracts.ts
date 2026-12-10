@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { TSeoFields } from './site-contracts';
 import { CONTENT_LOCALES } from '@/i18n/config';
 
 // ============================================
@@ -31,13 +32,13 @@ export const RESERVED_SLUGS = [
 const SAFE_LINK = /^(https?:\/\/|mailto:|tel:|#|\/(?!\/))/i;
 const SAFE_SOURCE = /^(https?:\/\/|\/(?!\/))/i;
 
-const linkUrl = z
+export const linkUrl = z
 	.string()
 	.trim()
 	.max(2000)
 	.refine((value) => value === '' || SAFE_LINK.test(value), 'Use a link starting with http(s)://, mailto:, tel:, / or #');
 
-const sourceUrl = z
+export const sourceUrl = z
 	.string()
 	.trim()
 	.max(2000)
@@ -421,6 +422,8 @@ export type TPublicPage = {
 	published_at: string | null;
 	document: TPageDocument;
 	blocks: TBlockData;
+	/** `null` when nothing was set on the SEO page */
+	seo: TSeoFields | null;
 };
 
 export type TPublicPost = TPublicPage & Pick<TPostCard, 'cover_url' | 'category'> & { related: TPostCard[] };

@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { albumsController, categoriesController, downloadsController, mediaController, pagesController, postsController } from './controller';
+import { menusController, seoController, siteController } from './site-controller';
 import { auth } from '@/server/http/middlewares/auth';
 import { checkPermission } from '@/server/http/middlewares/permission';
 import {
@@ -19,6 +20,14 @@ import {
 	updateCollectionRequest,
 	updatePageRequest,
 	updatePostRequest,
+	createMenuGroupRequest,
+	informationRequest,
+	menuReferenceQuery,
+	saveMenuItemsRequest,
+	saveSeoRequest,
+	siteQuery,
+	themeRequest,
+	updateMenuGroupRequest,
 } from './validator';
 
 const page = { view: checkPermission('menu.page.view'), manage: checkPermission('menu.page.manage') };
@@ -26,6 +35,33 @@ const post = { view: checkPermission('menu.post.view'), manage: checkPermission(
 const album = { view: checkPermission('menu.album.view'), manage: checkPermission('menu.album.manage') };
 const download = { view: checkPermission('menu.download.view'), manage: checkPermission('menu.download.manage') };
 const media = { view: checkPermission('menu.media.view'), manage: checkPermission('menu.media.manage') };
+
+const navigation = { view: checkPermission('menu.navigation.view'), manage: checkPermission('menu.navigation.manage') };
+const seo = { view: checkPermission('menu.seo.view'), manage: checkPermission('menu.seo.manage') };
+const appearance = { view: checkPermission('menu.appearance.view'), manage: checkPermission('menu.appearance.manage') };
+
+export const menusRoutes = new Hono()
+	.get('/', auth, navigation.view, menusController.index)
+	.get('/references', auth, navigation.view, menuReferenceQuery, menusController.references)
+	.get('/:id', auth, navigation.view, pageIdParam, menusController.show)
+	.post('/', auth, navigation.manage, createMenuGroupRequest, menusController.create)
+	.put('/:id', auth, navigation.manage, pageIdParam, updateMenuGroupRequest, menusController.update)
+	.put('/:id/items', auth, navigation.manage, pageIdParam, saveMenuItemsRequest, menusController.saveItems)
+	.delete('/:id', auth, navigation.manage, pageIdParam, menusController.delete);
+
+export const seoRoutes = new Hono()
+	.get('/', auth, seo.view, seoController.index)
+	.get('/targets', auth, seo.view, menuReferenceQuery, menusController.references)
+	.put('/', auth, seo.manage, saveSeoRequest, seoController.save)
+	.delete('/:id', auth, seo.manage, pageIdParam, seoController.delete);
+
+export const siteRoutes = new Hono()
+	.get('/public', siteQuery, siteController.publicChrome)
+	.get('/public/sitemap', siteController.sitemap)
+	.get('/theme', auth, appearance.view, siteController.theme)
+	.put('/theme', auth, appearance.manage, themeRequest, siteController.saveTheme)
+	.get('/information', auth, appearance.view, siteController.information)
+	.put('/information', auth, appearance.manage, informationRequest, siteController.saveInformation);
 
 export const pagesRoutes = new Hono()
 	.get('/public/home', publicPageQuery, pagesController.publicHome)

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { getPublicArticles } from '@/features/article/apis/article.api';
+import { MODULE_SITEMAPS } from '@/modules/_generated/sitemap';
 
 // Fetches from the app's own API, which isn't reachable during `next build` —
 // force this to render at request time instead of being prerendered at build time.
@@ -16,6 +17,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 		changeFrequency: 'monthly',
 		priority: 0.7,
 	}));
+
+	const moduleEntries = (await Promise.all(MODULE_SITEMAPS.map((entries) => entries(appUrl)))).flat();
 
 	return [
 		{
@@ -55,5 +58,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 			priority: 0.3,
 		},
 		...articleEntries,
+		...moduleEntries,
 	];
 }

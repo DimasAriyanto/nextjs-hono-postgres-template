@@ -5,6 +5,8 @@ import { categoryRepository } from './content-repository';
 import { albumService, categoryService, downloadService } from './content-service';
 import { pageRepository } from './repository';
 import { pageService, postService } from './service';
+import { menuRepository } from './site-repository';
+import { menuService } from './site-service';
 
 let ids = 0;
 const nextId = () => `demo-${++ids}`;
@@ -192,11 +194,26 @@ const seedContent = async () => {
 	return '2 categories, 3 posts, 1 album and 1 download collection';
 };
 
-/** The two parts are checked apart, so a site that already has pages still gets the demo posts */
+const seedMenus = async () => {
+	const locale = DEFAULT_CONTENT_LOCALE;
+	const link = (title: string, url: string) => ({
+		id: nextId(), title, description: '', link_type: 'custom' as const, target_id: null, url, new_tab: false, submenu: 'dropdown' as const, visible: true, children: [],
+	});
+	const header = await menuService.create({ title: 'Menu utama', locale, placement: 'header-main', description: '', is_active: true });
+	await menuService.saveItems(header.id, {
+		revision: header.revision,
+		items: [link('Beranda', '/'), link('Berita', '/posts'), link('Galeri', '/galleries'), link('Unduhan', '/downloads'), link('Kontak', '/contact')],
+	});
+
+	return '1 header menu';
+};
+
+/** The parts are checked apart, so a site that already has pages still gets the demo posts */
 const seed: TModuleSeed = async () => {
 	const results: string[] = [];
 	if ((await pageRepository.count({ type: 'page' })) === 0) results.push(await seedPages());
 	if ((await categoryRepository.findAll({})).length === 0) results.push(await seedContent());
+	if ((await menuRepository.findAll()).length === 0) results.push(await seedMenus());
 
 	return results.join('; ') || 'skipped, already has data';
 };

@@ -2,6 +2,7 @@ import { relations, sql } from 'drizzle-orm';
 import * as t from 'drizzle-orm/pg-core';
 import { pgEnum, pgTable } from 'drizzle-orm/pg-core';
 import type { TCollectionItem, TPageDocument } from '../contracts';
+import type { TMenuItem, TSeoFields } from '../site-contracts';
 
 export const pageStatusEnum = pgEnum('page_status', ['draft', 'published', 'archived']);
 export const pageTypeEnum = pgEnum('page_type', ['page', 'post']);
@@ -126,3 +127,41 @@ export const PageVersionsTableRelations = relations(PageVersionsTable, ({ one })
 
 export type TSelectPage = typeof PagesTable.$inferSelect;
 export type TInsertPage = typeof PagesTable.$inferInsert;
+
+/** One menu of the public site. The whole tree is saved at once, so it lives in one column */
+export const MenuGroupsTable = pgTable(
+	'menu_groups',
+	{
+		id: t.uuid('id').defaultRandom().primaryKey(),
+		locale: t.varchar('locale', { length: 10 }).notNull(),
+		placement: t.varchar('placement', { length: 40 }).notNull(),
+		title: t.varchar('title', { length: 160 }).notNull(),
+		description: t.varchar('description', { length: 500 }),
+		is_active: t.boolean('is_active').notNull().default(true),
+		items: t.jsonb('items').$type<TMenuItem[]>().notNull().default([]),
+		revision: t.integer('revision').notNull().default(1),
+		...stamps,
+	},
+	(table) => [t.uniqueIndex('menu_groups_locale_placement_idx').on(table.locale, table.placement)],
+);
+
+export const SeoEntriesTable = pgTable(
+	'seo_entries',
+	{
+		id: t.uuid('id').defaultRandom().primaryKey(),
+		locale: t.varchar('locale', { length: 10 }).notNull(),
+		target_type: t.varchar('target_type', { length: 10 }).notNull(),
+		/** Empty for the global entry, so the unique index covers it too */
+		target_id: t.varchar('target_id', { length: 36 }).notNull().default(''),
+		fields: t.jsonb('fields').$type<TSeoFields>().notNull(),
+		...stamps,
+	},
+	(table) => [t.uniqueIndex('seo_entries_target_idx').on(table.locale, table.target_type, table.target_id)],
+);
+
+/** Theme and website information */
+export const SiteSettingsTable = pgTable('site_settings', {
+	key: t.varchar('key', { length: 50 }).primaryKey(),
+	value: t.jsonb('value').notNull(),
+	...stamps,
+});

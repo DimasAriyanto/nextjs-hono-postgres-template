@@ -7,23 +7,27 @@ import { ErrorScreen } from '@/components/error-screen';
 import { ErrorContent } from '@/components/error-content';
 import { ErrorBoundaries } from '@/providers/error-provider';
 import type { TSetting } from '@/contracts';
+import type { TSiteFooter, TSiteHeader } from '@/types/site';
 import type { PropsWithChildren } from 'react';
 
 interface AppLayoutProps extends PropsWithChildren {
 	settings: TSetting;
+	/** From a module; without them the built-in header and footer show */
+	header?: TSiteHeader;
+	footer?: TSiteFooter;
 }
 
-export const AppLayout = ({ children, settings, ...props }: AppLayoutProps) => {
+export const AppLayout = ({ children, settings, header, footer, ...props }: AppLayoutProps) => {
 	return (
 		<ErrorBoundaries ErrorContent={ErrorScreen}>
 			<div className="flex min-h-screen flex-col">
-				<AppHeader settings={settings} />
+				<AppHeader settings={settings} site={header} />
 
 				<main className="flex-1" {...props}>
 					<ErrorBoundaries ErrorContent={ErrorContent}>{children}</ErrorBoundaries>
 				</main>
 
-				<AppFooter settings={settings} />
+				<AppFooter settings={settings} site={footer} />
 
 				<WhatsAppButton
 					enabled={settings.whatsapp_enabled}

@@ -1,6 +1,6 @@
 {
 	"name": "page-builder",
-	"description": "Website content: pages and posts built from sections, columns and elements, with categories, a media library, gallery albums and downloads",
+	"description": "Website content: pages, posts, media, galleries and downloads, with navigation menus, SEO, theme and website information",
 	"dependsOn": [],
 	"schemas": [
 		"server/schema"
@@ -35,6 +35,21 @@
 			"path": "/media",
 			"file": "server/routes",
 			"export": "mediaRoutes"
+		},
+		{
+			"path": "/menus",
+			"file": "server/routes",
+			"export": "menusRoutes"
+		},
+		{
+			"path": "/seo",
+			"file": "server/routes",
+			"export": "seoRoutes"
+		},
+		{
+			"path": "/site",
+			"file": "server/routes",
+			"export": "siteRoutes"
 		}
 	],
 	"pages": [
@@ -69,6 +84,30 @@
 		{
 			"path": "(admin)/gundala-admin/d/downloads",
 			"file": "pages/download-center"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/menu-groups",
+			"file": "pages/menu-groups"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/menu-builder",
+			"file": "pages/menu-builder"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/seo",
+			"file": "pages/seo"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/theme",
+			"file": "pages/theme"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/information",
+			"file": "pages/information"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/languages",
+			"file": "pages/languages"
 		},
 		{
 			"path": "(landing)/[slug]",

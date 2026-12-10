@@ -1,17 +1,32 @@
 /** Fills the site's front door (`/`). Without a published home page the app opens the admin instead */
 import { cache } from 'react';
+import type { Metadata } from 'next';
 import { getContentLocale } from '@/features/setting/apis/get-content-locale';
 import type { TModuleHome } from '@/types/module';
 import { getPublicHomePage } from '@/modules/page-builder/ui/apis/page.api';
+import type { TPublicPage } from '@/modules/page-builder/contracts';
 import { PageRenderer } from '@/modules/page-builder/ui/components/page-renderer';
+
+/** Only the keys that are set: an `undefined` one would erase what the layouts provide */
+function homeMetadata({ seo, seo_description }: Pick<TPublicPage, 'seo' | 'seo_description'>): Metadata {
+	const description = seo?.meta_description || seo_description;
+
+	return {
+		alternates: { canonical: seo?.canonical_url || '/' },
+		...(seo?.meta_title && { title: { absolute: seo.meta_title } }),
+		...(description && { description }),
+		...(seo?.keywords && { keywords: seo.keywords }),
+		...(seo && (!seo.indexable || !seo.followable) && { robots: { index: seo.indexable, follow: seo.followable } }),
+	};
+}
 
 const home: TModuleHome = cache(async () => {
 	const page = await getPublicHomePage(await getContentLocale());
 	if (!page) return null;
 
 	return {
-		// The site name stays the title of the front page
-		metadata: { description: page.seo_description ?? undefined, alternates: { canonical: '/' } },
+		// The site name stays the title of the front page unless the SEO settings give it another
+		metadata: homeMetadata(page),
 		content: <PageRenderer document={page.document} data={page.blocks} />,
 	};
 });

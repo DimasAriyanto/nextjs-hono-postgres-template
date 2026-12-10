@@ -10,7 +10,7 @@
  * survive a remove/add round trip.
  *
  * `sync` writes `src/modules/_generated/*` (API routes, DB schema, permissions, sidebar menu,
- * dashboard widgets, demo seeds, home page) and
+ * dashboard widgets, demo seeds, home page, public header/footer and sitemap) and
  * a thin `page.tsx` in `src/app` for each module page. Everything it writes is derived from the
  * module folders. Routes are emitted as a static `.route()` chain (not a runtime loop) because the
  * Hono RPC client infers its types from that chain.
@@ -29,7 +29,7 @@ type TModuleConfig = {
 	pages?: { path: string; file: string }[];
 };
 
-type TModule = TModuleConfig & { hasPermissions: boolean; hasMenu: boolean; hasWidgets: boolean; hasSeed: boolean; hasHome: boolean };
+type TModule = TModuleConfig & { hasPermissions: boolean; hasMenu: boolean; hasWidgets: boolean; hasSeed: boolean; hasHome: boolean; hasSite: boolean; hasSitemap: boolean };
 
 const ROOT = path.resolve(__dirname, '..');
 const SRC_DIR = path.join(ROOT, 'src');
@@ -90,6 +90,8 @@ function readModules(): TModule[] {
 				hasWidgets: fs.existsSync(path.join(dir, 'widgets.ts')),
 				hasSeed: fs.existsSync(path.join(dir, 'server/seed.ts')),
 				hasHome: fs.existsSync(path.join(dir, 'home.tsx')),
+				hasSite: fs.existsSync(path.join(dir, 'site.ts')),
+				hasSitemap: fs.existsSync(path.join(dir, 'sitemap.ts')),
 			};
 		});
 
@@ -168,6 +170,26 @@ function renderHome(modules: TModule[]) {
 	);
 }
 
+function renderSite(modules: TModule[]) {
+	const [site, ...rest] = modules.filter((m) => m.hasSite);
+	if (rest.length) fail(`only one module can shape the public site: ${[site, ...rest].map((m) => m.name).join(', ')}`);
+
+	return render(
+		["import type { TModuleSite } from '@/types/site';", site && `import moduleSite from '@/modules/${site.name}/site';`].filter(Boolean).join('\n'),
+		`export const MODULE_SITE: TModuleSite | null = ${site ? 'moduleSite' : 'null'};`,
+	);
+}
+
+function renderSitemap(modules: TModule[]) {
+	const withSitemap = modules.filter((m) => m.hasSitemap);
+	const imports = [
+		"import type { TModuleSitemap } from '@/types/site';",
+		...withSitemap.map((m) => `import ${identifier(m.name, 'Sitemap')} from '@/modules/${m.name}/sitemap';`),
+	];
+
+	return render(imports.join('\n'), `export const MODULE_SITEMAPS: TModuleSitemap[] = [${withSitemap.map((m) => identifier(m.name, 'Sitemap')).join(', ')}];`);
+}
+
 function findGeneratedPages(dir: string): string[] {
 	return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
 		const full = path.join(dir, entry.name);
@@ -227,6 +249,8 @@ function sync() {
 		'widgets.ts': renderList(withWidgets, 'widgets', 'MODULE_WIDGETS', 'TModuleWidget'),
 		'seeds.ts': renderSeeds(modules),
 		'home.ts': home,
+		'site.ts': renderSite(modules),
+		'sitemap.ts': renderSitemap(modules),
 	};
 	for (const [file, content] of Object.entries(outputs)) {
 		fs.writeFileSync(path.join(GENERATED_DIR, file), content);
