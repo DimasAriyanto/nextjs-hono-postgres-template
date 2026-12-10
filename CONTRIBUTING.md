@@ -79,7 +79,7 @@ features/
 
 Use **nested structure** for:
 
--   Complex pages (Home, Dashboard).
+-   Complex pages (Dashboard).
 -   Many section components.
 -   API logic, hooks, or specific types involved.
 -   High maintainability required.

@@ -7,8 +7,6 @@ import { hashPasswordSync } from '@/server/utils';
 import { MENU_PERMISSIONS } from '@/constants/permissions';
 import { SETTING_KEYS, SETTING_KEY_GROUP_MAP } from '@/contracts/setting';
 import {
-	bannersEn,
-	bannersId,
 	whatsappWelcomeMessageEn,
 	whatsappWelcomeMessageId,
 	whatsappGreetingsEn,
@@ -105,8 +103,6 @@ export async function seed() {
 	// Translatable keys get one row per content locale so switching the site language
 	// actually shows different content (see AppSettingsTable.locale / TRANSLATABLE_SETTING_KEYS).
 	const settingsSeed: { key: string; locale: 'id' | 'en'; value: unknown }[] = [
-		{ key: SETTING_KEYS.BANNERS, locale: 'en', value: bannersEn },
-		{ key: SETTING_KEYS.BANNERS, locale: 'id', value: bannersId },
 		{ key: SETTING_KEYS.WHATSAPP_WELCOME_MESSAGE, locale: 'en', value: whatsappWelcomeMessageEn },
 		{ key: SETTING_KEYS.WHATSAPP_WELCOME_MESSAGE, locale: 'id', value: whatsappWelcomeMessageId },
 		{ key: SETTING_KEYS.WHATSAPP_GREETINGS, locale: 'en', value: whatsappGreetingsEn },

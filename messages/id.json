@@ -20,9 +20,6 @@
 		"terms": "Syarat & Ketentuan",
 		"privacy": "Kebijakan Privasi"
 	},
-	"banner": {
-		"goToSlide": "Ke slide {number}"
-	},
 	"contact": {
 		"title": "Hubungi Kami",
 		"haveQuestion": "Ada pertanyaan atau butuh bantuan? Berikut cara menghubungi {appName}.",

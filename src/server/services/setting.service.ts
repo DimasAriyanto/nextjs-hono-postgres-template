@@ -43,8 +43,6 @@ const DEFAULTS: TSetting = {
 	currency: 'IDR',
 	currency_display: 'code',
 	primary_color: null,
-	banners: [],
-	banner_display_mode: 'carousel',
 	default_content_locale: isContentLocale(process.env.DEFAULT_CONTENT_LOCALE) ? process.env.DEFAULT_CONTENT_LOCALE : DEFAULT_CONTENT_LOCALE,
 	language_switcher_enabled: process.env.LANGUAGE_SWITCHER_ENABLED !== 'false',
 	ga_id: null,
@@ -56,7 +54,6 @@ const DEFAULTS: TSetting = {
 	whatsapp_greetings: [],
 	whatsapp_quick_replies: [],
 	translations: {
-		banners: { id: [], en: [] },
 		whatsapp_welcome_message: { id: null, en: null },
 		whatsapp_greetings: { id: [], en: [] },
 		whatsapp_quick_replies: { id: [], en: [] },
@@ -66,7 +63,7 @@ const DEFAULTS: TSetting = {
 export class SettingService {
 	/**
 	 * Get all settings, assembled from key/value rows with defaults for anything not yet set.
-	 * Translatable keys (banners and the WhatsApp texts) are
+	 * Translatable keys (the WhatsApp texts) are
 	 * resolved for `contentLocale` — defaulting to the admin-configured default content locale
 	 * (Settings > Regional > Default Language, itself defaulting to `DEFAULT_CONTENT_LOCALE` env
 	 * var) when omitted — falling back to that same default locale, then to defaults. The full
@@ -106,8 +103,6 @@ export class SettingService {
 			currency: global(SETTING_KEYS.CURRENCY, DEFAULTS.currency),
 			currency_display: global(SETTING_KEYS.CURRENCY_DISPLAY, DEFAULTS.currency_display),
 			primary_color: global(SETTING_KEYS.PRIMARY_COLOR, DEFAULTS.primary_color) || DEFAULTS.primary_color,
-			banners: resolved(SETTING_KEYS.BANNERS, DEFAULTS.banners),
-			banner_display_mode: global(SETTING_KEYS.BANNER_DISPLAY_MODE, DEFAULTS.banner_display_mode),
 			default_content_locale: defaultContentLocale,
 			language_switcher_enabled: global(SETTING_KEYS.LANGUAGE_SWITCHER_ENABLED, DEFAULTS.language_switcher_enabled),
 			ga_id: global(SETTING_KEYS.GA_ID, DEFAULTS.ga_id),
@@ -119,7 +114,6 @@ export class SettingService {
 			whatsapp_greetings: resolved(SETTING_KEYS.WHATSAPP_GREETINGS, DEFAULTS.whatsapp_greetings),
 			whatsapp_quick_replies: resolved(SETTING_KEYS.WHATSAPP_QUICK_REPLIES, DEFAULTS.whatsapp_quick_replies),
 			translations: {
-				banners: allLocales(SETTING_KEYS.BANNERS, DEFAULTS.banners),
 				whatsapp_welcome_message: allLocales(SETTING_KEYS.WHATSAPP_WELCOME_MESSAGE, DEFAULTS.whatsapp_welcome_message),
 				whatsapp_greetings: allLocales(SETTING_KEYS.WHATSAPP_GREETINGS, DEFAULTS.whatsapp_greetings),
 				whatsapp_quick_replies: allLocales(SETTING_KEYS.WHATSAPP_QUICK_REPLIES, DEFAULTS.whatsapp_quick_replies),

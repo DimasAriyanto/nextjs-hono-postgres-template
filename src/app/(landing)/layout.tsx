@@ -25,15 +25,14 @@ export async function generateMetadata(_: unknown, parent: ResolvingMetadata): P
 }
 
 /** The colors are validated hex values, so they are safe to put in a style tag */
-function colorStyles({ primary, accent, background, foreground, muted }: TSiteColors) {
+function colorStyles({ accent, background, foreground, muted }: TSiteColors) {
 	const pair = (name: string, hex: string) => (hex ? `--${name}:${hex};--${name}-foreground:${getReadableForeground(hex)};` : '');
-	const both = pair('primary', primary);
 	// Backgrounds and text would break the dark theme, so they only apply to the light one
 	const light = [pair('accent', accent), background && `--background:${background};`, foreground && `--foreground:${foreground};`, muted && `--muted:${muted};`]
 		.filter(Boolean)
 		.join('');
 
-	return [both && `:root,.dark{${both}}`, light && `:root:not(.dark){${light}}`].filter(Boolean).join('');
+	return light && `:root:not(.dark){${light}}`;
 }
 
 export default async function RootLayout({

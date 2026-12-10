@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { AppearanceForm } from '@/features/setting/components/website';
 import { toastMutationError } from '@/libs/toast';
 import { cn } from '@/libs/utils';
 import {
@@ -37,7 +38,6 @@ const FOOTER_INFO: Record<TTheme['footerLayout'], [string, string]> = {
 	centered: ['Centered', 'Everything centered under the name.'],
 };
 const COLORS: { key: keyof TTheme['colors']; label: string; hint: string }[] = [
-	{ key: 'primary', label: 'Primary', hint: 'Buttons and highlights' },
 	{ key: 'accent', label: 'Accent', hint: 'Hover surfaces' },
 	{ key: 'background', label: 'Background', hint: 'Page background, light mode' },
 	{ key: 'foreground', label: 'Text', hint: 'Body text, light mode' },
@@ -175,7 +175,7 @@ function ThemeForm({ initial }: { initial: TTheme }) {
 					)}
 				</SettingsCard>
 
-				<SettingsCard title="Colors" description="Only the public website changes. Leave a color blank to keep the default.">
+				<SettingsCard title="Colors" description="Only the public website changes. Leave a color blank to keep the default. The primary color is set above.">
 					{COLORS.map(({ key, label, hint }) => (
 						<div key={key} className="flex items-center gap-3">
 							<input
@@ -219,6 +219,9 @@ export function ThemeSettings() {
 				title="Theme"
 				description="Layout of the header and footer, and the colors of your website."
 			/>
+			<div className="mb-4">
+				<AppearanceForm />
+			</div>
 			{data ? <ThemeForm initial={data.data} /> : isError ? <p className="text-muted-foreground text-sm">The theme could not be loaded.</p> : <Skeleton className="h-96 w-full" />}
 		</>
 	);

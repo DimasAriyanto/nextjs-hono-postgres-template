@@ -15,7 +15,6 @@ export const SETTING_GROUPS = {
 	CONTACT: 'contact',
 	REGIONAL: 'regional',
 	APPEARANCE: 'appearance',
-	BANNER: 'banner',
 	SEO: 'seo',
 } as const;
 
@@ -36,8 +35,6 @@ export const SETTING_KEYS = {
 	CURRENCY: 'currency',
 	CURRENCY_DISPLAY: 'currency_display',
 	PRIMARY_COLOR: 'primary_color',
-	BANNERS: 'banners',
-	BANNER_DISPLAY_MODE: 'banner_display_mode',
 	DEFAULT_CONTENT_LOCALE: 'default_content_locale',
 	LANGUAGE_SWITCHER_ENABLED: 'language_switcher_enabled',
 	GA_ID: 'ga_id',
@@ -68,8 +65,6 @@ export const SETTING_KEY_GROUP_MAP: Record<TSettingKey, TSettingGroup> = {
 	[SETTING_KEYS.CURRENCY]: SETTING_GROUPS.REGIONAL,
 	[SETTING_KEYS.CURRENCY_DISPLAY]: SETTING_GROUPS.REGIONAL,
 	[SETTING_KEYS.PRIMARY_COLOR]: SETTING_GROUPS.APPEARANCE,
-	[SETTING_KEYS.BANNERS]: SETTING_GROUPS.BANNER,
-	[SETTING_KEYS.BANNER_DISPLAY_MODE]: SETTING_GROUPS.BANNER,
 	[SETTING_KEYS.DEFAULT_CONTENT_LOCALE]: SETTING_GROUPS.REGIONAL,
 	[SETTING_KEYS.LANGUAGE_SWITCHER_ENABLED]: SETTING_GROUPS.REGIONAL,
 	[SETTING_KEYS.GA_ID]: SETTING_GROUPS.SEO,
@@ -84,7 +79,6 @@ export const SETTING_KEY_GROUP_MAP: Record<TSettingKey, TSettingGroup> = {
 
 /** Keys that are stored per content locale (see `AppSettingsTable.locale`) instead of a single global row. */
 export const TRANSLATABLE_SETTING_KEYS = [
-	SETTING_KEYS.BANNERS,
 	SETTING_KEYS.WHATSAPP_WELCOME_MESSAGE,
 	SETTING_KEYS.WHATSAPP_GREETINGS,
 	SETTING_KEYS.WHATSAPP_QUICK_REPLIES,
@@ -102,30 +96,6 @@ export const socialLinkSchema = z.object({
 });
 
 export type TSocialLink = z.infer<typeof socialLinkSchema>;
-
-export const BANNER_TEXT_ALIGNS = ['left', 'center', 'right'] as const;
-
-export type TBannerTextAlign = (typeof BANNER_TEXT_ALIGNS)[number];
-
-export const BANNER_MEDIA_TYPES = ['image', 'video'] as const;
-
-export type TBannerMediaType = (typeof BANNER_MEDIA_TYPES)[number];
-
-export const bannerItemSchema = z.object({
-	image_url: z.string().min(1, 'Media is required'),
-	media_type: z.enum(BANNER_MEDIA_TYPES).optional(),
-	title: z.string().optional(),
-	subtitle: z.string().optional(),
-	button_label: z.string().optional(),
-	button_link: z.string().optional(),
-	text_align: z.enum(BANNER_TEXT_ALIGNS).optional(),
-});
-
-export type TBannerItem = z.infer<typeof bannerItemSchema>;
-
-export const BANNER_DISPLAY_MODES = ['carousel', 'hero'] as const;
-
-export type TBannerDisplayMode = (typeof BANNER_DISPLAY_MODES)[number];
 
 /** How currency amounts are rendered: the ISO code (e.g. "IDR 1.000.000") or a symbol (e.g. "Rp 1.000.000"). */
 export const CURRENCY_DISPLAY_FORMATS = ['code', 'symbol'] as const;
@@ -156,7 +126,6 @@ export function extractMapsEmbedUrl(value: string): string {
  * supported locale, partial (a locale can be left untranslated).
  */
 export const settingTranslationsSchema = z.object({
-	banners: z.record(z.enum(CONTENT_LOCALES), z.array(bannerItemSchema)).optional(),
 	whatsapp_welcome_message: z.record(z.enum(CONTENT_LOCALES), z.string().nullable()).optional(),
 	whatsapp_greetings: z.record(z.enum(CONTENT_LOCALES), z.array(z.string())).optional(),
 	whatsapp_quick_replies: z.record(z.enum(CONTENT_LOCALES), z.array(z.string())).optional(),
@@ -166,7 +135,7 @@ export type TSettingTranslations = z.infer<typeof settingTranslationsSchema>;
 
 /**
  * Update settings request schema — a partial patch over the known setting keys.
- * Translatable keys (banners and the WhatsApp texts) are sent via `translations`, not as flat fields.
+ * Translatable keys (the WhatsApp texts) are sent via `translations`, not as flat fields.
  */
 export const updateSettingSchema = z.object({
 	app_name: z.string().min(1, 'App name is required').optional(),
@@ -183,7 +152,6 @@ export const updateSettingSchema = z.object({
 	currency: z.string().optional(),
 	currency_display: z.enum(CURRENCY_DISPLAY_FORMATS).optional(),
 	primary_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Must be a valid hex color (e.g. #171717)').optional().or(z.literal('')),
-	banner_display_mode: z.enum(BANNER_DISPLAY_MODES).optional(),
 	default_content_locale: z.enum(CONTENT_LOCALES).optional(),
 	language_switcher_enabled: z.boolean().optional(),
 	ga_id: z.string().regex(/^G-[A-Z0-9]+$/, 'Must be a valid GA4 Measurement ID (e.g. G-XXXXXXXXXX)').optional().or(z.literal('')),
@@ -215,8 +183,6 @@ export const settingSchema = z.object({
 	currency: z.string(),
 	currency_display: z.enum(CURRENCY_DISPLAY_FORMATS),
 	primary_color: z.string().nullable(),
-	banners: z.array(bannerItemSchema),
-	banner_display_mode: z.enum(BANNER_DISPLAY_MODES),
 	default_content_locale: z.enum(CONTENT_LOCALES),
 	language_switcher_enabled: z.boolean(),
 	ga_id: z.string().nullable(),

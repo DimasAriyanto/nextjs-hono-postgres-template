@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { DEFAULT_CONTENT_LOCALE, type TContentLocale } from '@/contracts';
+import { SharingForm } from '@/features/setting/components/website';
 import { getErrorMessage, toastMutationError } from '@/libs/toast';
 import { saveSeoSchema, type TSeoEntry, type TSeoFields, type TSeoTargetType } from '@/modules/page-builder/site-contracts';
 import * as siteApi from '@/modules/page-builder/ui/apis/site.api';
@@ -264,6 +265,11 @@ export function SeoManager() {
 					})
 				}
 			/>
+
+			<section className="mt-8">
+				<h2 className="mb-2 text-sm font-semibold">Link previews and analytics</h2>
+				<SharingForm />
+			</section>
 		</>
 	);
 }

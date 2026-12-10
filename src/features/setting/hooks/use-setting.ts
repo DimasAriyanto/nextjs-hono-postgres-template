@@ -13,9 +13,9 @@ export const settingKeys = {
 
 /**
  * Hook to get application settings. Pass `contentLocale` (from next-intl's
- * `useLocale()`) when the caller needs translatable fields (banners,
- * WhatsApp texts) resolved for the visitor's language — e.g. the public
- * home page. Callers that only need the `translations` bundle or
+ * `useLocale()`) when the caller needs translatable fields (the WhatsApp
+ * texts) resolved for the visitor's language — e.g. the public
+ * site. Callers that only need the `translations` bundle or
  * non-translatable fields (the admin settings form, header/footer) can omit it.
  */
 export function useSettings(contentLocale?: TContentLocale) {
@@ -39,7 +39,7 @@ export function useUpdateSettings(options?: { onSuccess?: () => void; onError?: 
 			setAppCurrency(res.data.currency);
 			setAppCurrencyDisplay(res.data.currency_display);
 			// The admin form's own (localeless) query gets the fresh response directly; other
-			// content-locale-scoped queries (e.g. the public home page) just get invalidated,
+			// content-locale-scoped queries (e.g. the public site) just get invalidated,
 			// since this response only resolved translatable fields for one content locale.
 			queryClient.setQueryData(settingKeys.all, res);
 			queryClient.invalidateQueries({ queryKey: settingKeys.all });
