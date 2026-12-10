@@ -1,13 +1,145 @@
 {
 	"name": "page-builder",
-	"description": "Website pages built from sections, columns and elements, with draft and publish",
+	"description": "Website content: pages, posts, media, galleries and downloads, with navigation menus, SEO, theme and website information",
 	"dependsOn": [],
-	"schemas": ["server/schema"],
-	"routes": [{ "path": "/pages", "file": "server/routes", "export": "pagesRoutes" }],
+	"schemas": [
+		"server/schema"
+	],
+	"routes": [
+		{
+			"path": "/pages",
+			"file": "server/routes",
+			"export": "pagesRoutes"
+		},
+		{
+			"path": "/posts",
+			"file": "server/routes",
+			"export": "postsRoutes"
+		},
+		{
+			"path": "/post-categories",
+			"file": "server/routes",
+			"export": "categoriesRoutes"
+		},
+		{
+			"path": "/albums",
+			"file": "server/routes",
+			"export": "albumsRoutes"
+		},
+		{
+			"path": "/download-collections",
+			"file": "server/routes",
+			"export": "downloadsRoutes"
+		},
+		{
+			"path": "/media",
+			"file": "server/routes",
+			"export": "mediaRoutes"
+		},
+		{
+			"path": "/menus",
+			"file": "server/routes",
+			"export": "menusRoutes"
+		},
+		{
+			"path": "/seo",
+			"file": "server/routes",
+			"export": "seoRoutes"
+		},
+		{
+			"path": "/site",
+			"file": "server/routes",
+			"export": "siteRoutes"
+		}
+	],
 	"pages": [
-		{ "path": "(admin)/gundala-admin/d/page-builder", "file": "pages/list" },
-		{ "path": "(admin)/gundala-admin/d/page-builder/[id]", "file": "pages/editor" },
-		{ "path": "(landing)/[slug]", "file": "pages/public" },
-		{ "path": "(landing)/preview/[id]", "file": "pages/preview" }
+		{
+			"path": "(admin)/gundala-admin/d/page-builder",
+			"file": "pages/list"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/page-builder/[id]",
+			"file": "pages/editor"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/posts",
+			"file": "pages/post-list"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/posts/[id]",
+			"file": "pages/post-editor"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/post-categories",
+			"file": "pages/categories"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/media",
+			"file": "pages/media"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/albums",
+			"file": "pages/albums"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/downloads",
+			"file": "pages/download-center"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/menu-groups",
+			"file": "pages/menu-groups"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/menu-builder",
+			"file": "pages/menu-builder"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/seo",
+			"file": "pages/seo"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/theme",
+			"file": "pages/theme"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/information",
+			"file": "pages/information"
+		},
+		{
+			"path": "(admin)/gundala-admin/d/languages",
+			"file": "pages/languages"
+		},
+		{
+			"path": "(landing)/[slug]",
+			"file": "pages/public"
+		},
+		{
+			"path": "(landing)/preview/[id]",
+			"file": "pages/preview"
+		},
+		{
+			"path": "(landing)/posts",
+			"file": "pages/public-posts"
+		},
+		{
+			"path": "(landing)/posts/[slug]",
+			"file": "pages/public-post"
+		},
+		{
+			"path": "(landing)/galleries",
+			"file": "pages/public-galleries"
+		},
+		{
+			"path": "(landing)/galleries/[slug]",
+			"file": "pages/public-gallery"
+		},
+		{
+			"path": "(landing)/downloads",
+			"file": "pages/public-downloads"
+		},
+		{
+			"path": "(landing)/downloads/[slug]",
+			"file": "pages/public-download"
+		}
 	]
 }

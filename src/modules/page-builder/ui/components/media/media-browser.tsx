@@ -1,0 +1,309 @@
+'use client';
+
+import { useState } from 'react';
+import { Check, ChevronRight, FileText, Film, Folder, FolderPlus, Home, Loader2, MoreVertical, Upload } from 'lucide-react';
+import { toast } from 'sonner';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/libs/utils';
+import { getErrorMessage, toastMutationError } from '@/libs/toast';
+import type { TMediaAsset, TMediaFolder } from '@/modules/page-builder/contracts';
+import * as contentApi from '@/modules/page-builder/ui/apis/content.api';
+import { useAssets, useCan, useContentMutation, useFolders } from '@/modules/page-builder/ui/hooks/use-content';
+
+const PAGE_SIZE = 24;
+const ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv';
+
+type TNameDialog = { mode: 'new' } | { mode: 'rename'; folder: TMediaFolder } | { mode: 'asset'; asset: TMediaAsset };
+type TDeleteTarget = { kind: 'folder'; id: string; name: string } | { kind: 'asset'; id: string; name: string };
+
+/** Name, and for a file also its description, in a small dialog */
+function NameDialog({ target, parentId, onClose }: { target: TNameDialog; parentId: string | null; onClose: () => void }) {
+	const [name, setName] = useState(target.mode === 'new' ? '' : target.mode === 'rename' ? target.folder.name : target.asset.name);
+	const [alt, setAlt] = useState(target.mode === 'asset' ? (target.asset.alt_text ?? '') : '');
+	const save = useContentMutation('media', async () => {
+		if (target.mode === 'new') await contentApi.createFolder({ name, parent_id: parentId });
+		else if (target.mode === 'rename') await contentApi.renameFolder(target.folder.id, { name });
+		else await contentApi.updateAsset(target.asset.id, { name, alt_text: alt });
+	});
+
+	const submit = (event: React.FormEvent) => {
+		event.preventDefault();
+		event.stopPropagation();
+		save.mutate(undefined, { onSuccess: onClose, onError: toastMutationError });
+	};
+
+	return (
+		<Dialog open onOpenChange={(open) => !open && onClose()}>
+			<DialogContent className="sm:max-w-md" aria-describedby={undefined}>
+				<DialogHeader>
+					<DialogTitle>{target.mode === 'new' ? 'New folder' : target.mode === 'rename' ? 'Rename folder' : 'File details'}</DialogTitle>
+				</DialogHeader>
+				<form onSubmit={submit} className="grid gap-4">
+					<div className="grid gap-2">
+						<Label htmlFor="media-name">Name</Label>
+						<Input id="media-name" value={name} onChange={(event) => setName(event.target.value)} autoFocus />
+					</div>
+					{target.mode === 'asset' && (
+						<>
+							<div className="grid gap-2">
+								<Label htmlFor="media-alt">Description for screen readers</Label>
+								<Input id="media-alt" value={alt} onChange={(event) => setAlt(event.target.value)} />
+							</div>
+							<p className="text-muted-foreground text-xs break-all">{target.asset.url}</p>
+						</>
+					)}
+					<DialogFooter>
+						<Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+						<Button type="submit" disabled={!name.trim() || save.isPending}>Save</Button>
+					</DialogFooter>
+				</form>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+interface MediaBrowserProps {
+	/** Only pictures can be listed and chosen */
+	images?: boolean;
+	/** Present when files are being chosen rather than managed */
+	selected?: TMediaAsset[];
+	onToggle?: (asset: TMediaAsset) => void;
+}
+
+export function MediaBrowser({ images, selected, onToggle }: MediaBrowserProps) {
+	const canManage = useCan('menu.media.manage');
+	const [folderId, setFolderId] = useState<string | null>(null);
+	const [search, setSearch] = useState('');
+	const [page, setPage] = useState(1);
+	const [dialog, setDialog] = useState<TNameDialog | null>(null);
+	const [deleting, setDeleting] = useState<TDeleteTarget | null>(null);
+	const [uploading, setUploading] = useState(0);
+
+	const folderQuery = useFolders();
+	const assetQuery = useAssets({ page, limit: PAGE_SIZE, search: search || undefined, folder_id: folderId ?? undefined, images });
+	const folders = folderQuery.data?.data ?? [];
+	const assets = assetQuery.data?.data ?? [];
+	const total = assetQuery.data?.meta?.pagination?.total ?? 0;
+	const shownFolders = search ? [] : folders.filter((folder) => folder.parent_id === folderId);
+	const choosing = !!onToggle;
+
+	// From the root down to the open folder
+	const trail: TMediaFolder[] = [];
+	for (let current = folders.find((folder) => folder.id === folderId); current; current = folders.find((folder) => folder.id === current!.parent_id)) {
+		trail.unshift(current);
+	}
+
+	const open = (id: string | null) => {
+		setFolderId(id);
+		setSearch('');
+		setPage(1);
+	};
+
+	const upload = useContentMutation('media', (file: File) => contentApi.uploadToLibrary(file, folderId));
+	const uploadAll = async (files: FileList | null) => {
+		const list = [...(files ?? [])];
+		setUploading(list.length);
+
+		// One at a time, so one refused file does not stop the rest
+		for (const file of list) {
+			try {
+				const { data } = await upload.mutateAsync(file);
+				if (choosing && (!images || data.mime_type.startsWith('image/'))) onToggle(data);
+			} catch (error) {
+				toast.error(`${file.name}: ${getErrorMessage(error)}`);
+			}
+			setUploading((left) => left - 1);
+		}
+	};
+
+	const remove = useContentMutation('media', (target: TDeleteTarget) =>
+		target.kind === 'folder' ? contentApi.deleteFolder(target.id) : contentApi.deleteAsset(target.id),
+	);
+
+	return (
+		<div className="grid gap-4">
+			<div className="flex flex-wrap items-center gap-2">
+				<Input
+					value={search}
+					onChange={(event) => {
+						setSearch(event.target.value);
+						setPage(1);
+					}}
+					placeholder="Search all files"
+					aria-label="Search all files"
+					className="h-9 max-w-xs"
+				/>
+				{canManage && (
+					<div className="ml-auto flex gap-2">
+						<Button type="button" variant="outline" size="sm" onClick={() => setDialog({ mode: 'new' })}>
+							<FolderPlus className="mr-1 size-4" />
+							New folder
+						</Button>
+						<Button size="sm" asChild disabled={uploading > 0}>
+							<label className="cursor-pointer">
+								{uploading > 0 ? <Loader2 className="mr-1 size-4 animate-spin" /> : <Upload className="mr-1 size-4" />}
+								{uploading > 0 ? `Uploading ${uploading}` : 'Upload'}
+								<input
+									type="file"
+									multiple
+									accept={images ? 'image/png,image/jpeg,image/gif,image/webp' : ACCEPT}
+									className="sr-only"
+									disabled={uploading > 0}
+									onChange={(event) => {
+										void uploadAll(event.target.files);
+										event.target.value = '';
+									}}
+								/>
+							</label>
+						</Button>
+					</div>
+				)}
+			</div>
+
+			<nav aria-label="Folder" className="text-muted-foreground flex flex-wrap items-center gap-1 text-sm">
+				<button type="button" className="hover:text-foreground flex items-center gap-1" onClick={() => open(null)}>
+					<Home className="size-3.5" />
+					Library
+				</button>
+				{trail.map((folder) => (
+					<span key={folder.id} className="flex items-center gap-1">
+						<ChevronRight className="size-3.5" />
+						<button type="button" className="hover:text-foreground" onClick={() => open(folder.id)}>{folder.name}</button>
+					</span>
+				))}
+			</nav>
+
+			{shownFolders.length > 0 && (
+				<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+					{shownFolders.map((folder) => (
+						<div key={folder.id} className="hover:border-primary/60 flex items-center gap-2 rounded-md border p-2">
+							<button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm" onClick={() => open(folder.id)}>
+								<Folder className="text-muted-foreground size-5 shrink-0" />
+								<span className="truncate">{folder.name}</span>
+							</button>
+							{canManage && !choosing && (
+								<DropdownMenu>
+									<DropdownMenuTrigger asChild>
+										<Button variant="ghost" size="sm" className="size-7 p-0" aria-label={`Manage folder ${folder.name}`}>
+											<MoreVertical className="size-4" />
+										</Button>
+									</DropdownMenuTrigger>
+									<DropdownMenuContent align="end">
+										<DropdownMenuItem onSelect={() => setDialog({ mode: 'rename', folder })}>Rename</DropdownMenuItem>
+										<DropdownMenuItem variant="destructive" onSelect={() => setDeleting({ kind: 'folder', id: folder.id, name: folder.name })}>
+											Delete
+										</DropdownMenuItem>
+									</DropdownMenuContent>
+								</DropdownMenu>
+							)}
+						</div>
+					))}
+				</div>
+			)}
+
+			{assetQuery.isLoading ? (
+				<Skeleton className="h-48 w-full" />
+			) : assets.length === 0 ? (
+				<p className="text-muted-foreground rounded-md border border-dashed py-12 text-center text-sm">
+					{search ? 'No file matches.' : 'No files here yet.'}
+				</p>
+			) : (
+				<ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+					{assets.map((asset) => {
+						const picked = !!selected?.some((item) => item.id === asset.id);
+						const preview = asset.mime_type.startsWith('image/') ? (
+							// eslint-disable-next-line @next/next/no-img-element -- the file may live on any storage host
+							<img src={asset.url} alt={asset.alt_text ?? ''} loading="lazy" className="size-full object-cover" />
+						) : asset.mime_type.startsWith('video/') ? (
+							<Film className="text-muted-foreground size-8" />
+						) : (
+							<FileText className="text-muted-foreground size-8" />
+						);
+
+						return (
+							<li key={asset.id} className={cn('overflow-hidden rounded-md border', picked && 'border-primary ring-primary ring-1')}>
+								<button
+									type="button"
+									className="bg-muted/40 relative flex aspect-square w-full items-center justify-center"
+									aria-label={asset.name}
+									aria-pressed={choosing ? picked : undefined}
+									onClick={() => (choosing ? onToggle(asset) : canManage ? setDialog({ mode: 'asset', asset }) : window.open(asset.url, '_blank'))}
+								>
+									{preview}
+									{picked && (
+										<span className="bg-primary text-primary-foreground absolute top-1 right-1 flex size-5 items-center justify-center rounded-full">
+											<Check className="size-3" />
+										</span>
+									)}
+								</button>
+								<div className="flex items-center gap-1 px-2 py-1">
+									<span className={cn('min-w-0 flex-1 truncate text-xs', choosing && 'cursor-pointer')} title={asset.name} onClick={choosing ? () => onToggle(asset) : undefined}>{asset.name}</span>
+									{!choosing && (
+										<DropdownMenu>
+											<DropdownMenuTrigger asChild>
+												<Button variant="ghost" size="sm" className="size-6 p-0" aria-label={`Manage ${asset.name}`}>
+													<MoreVertical className="size-3.5" />
+												</Button>
+											</DropdownMenuTrigger>
+											<DropdownMenuContent align="end">
+												<DropdownMenuItem onSelect={() => window.open(asset.url, '_blank')}>Open</DropdownMenuItem>
+												<DropdownMenuItem
+													onSelect={() => navigator.clipboard.writeText(new URL(asset.url, window.location.origin).href).then(() => toast.success('Link copied'))}
+												>
+													Copy link
+												</DropdownMenuItem>
+												{canManage && (
+													<>
+														<DropdownMenuItem onSelect={() => setDialog({ mode: 'asset', asset })}>Details</DropdownMenuItem>
+														<DropdownMenuItem variant="destructive" onSelect={() => setDeleting({ kind: 'asset', id: asset.id, name: asset.name })}>
+															Delete
+														</DropdownMenuItem>
+													</>
+												)}
+											</DropdownMenuContent>
+										</DropdownMenu>
+									)}
+								</div>
+							</li>
+						);
+					})}
+				</ul>
+			)}
+
+			{total > PAGE_SIZE && (
+				<div className="flex items-center justify-end gap-2 text-sm">
+					<span className="text-muted-foreground">Page {page} of {Math.ceil(total / PAGE_SIZE)}</span>
+					<Button type="button" variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
+					<Button type="button" variant="outline" size="sm" disabled={page * PAGE_SIZE >= total} onClick={() => setPage(page + 1)}>Next</Button>
+				</div>
+			)}
+
+			{dialog && <NameDialog target={dialog} parentId={folderId} onClose={() => setDialog(null)} />}
+
+			<AlertDialog open={!!deleting} onOpenChange={(value) => !value && setDeleting(null)}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Delete &quot;{deleting?.name}&quot;?</AlertDialogTitle>
+						<AlertDialogDescription>
+							{deleting?.kind === 'folder'
+								? 'Only an empty folder can be deleted.'
+								: 'The file is removed from storage. Pages, posts and galleries still using it will show a broken link.'}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={() => deleting && remove.mutate(deleting, { onError: toastMutationError })}>
+							Delete
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
+		</div>
+	);
+}

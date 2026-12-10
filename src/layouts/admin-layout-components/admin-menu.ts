@@ -71,7 +71,7 @@ const coreMenuGroups: MenuGroup[] = [
         permission: "menu.article.view",
       },
       {
-        title: "Gallery",
+        title: "Photos",
         url: "/gundala-admin/d/gallery",
         icon: Images,
         permission: "menu.gallery.view",

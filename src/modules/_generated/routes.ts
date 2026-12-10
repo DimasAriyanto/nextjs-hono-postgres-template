@@ -5,6 +5,14 @@ import { appointmentsRoutes } from '@/modules/appointment/server/routes';
 import { customersRoutes } from '@/modules/customer/server/routes';
 import { invoicesRoutes } from '@/modules/invoice/server/routes';
 import { pagesRoutes } from '@/modules/page-builder/server/routes';
+import { postsRoutes } from '@/modules/page-builder/server/routes';
+import { categoriesRoutes } from '@/modules/page-builder/server/routes';
+import { albumsRoutes } from '@/modules/page-builder/server/routes';
+import { downloadsRoutes } from '@/modules/page-builder/server/routes';
+import { mediaRoutes } from '@/modules/page-builder/server/routes';
+import { menusRoutes } from '@/modules/page-builder/server/routes';
+import { seoRoutes } from '@/modules/page-builder/server/routes';
+import { siteRoutes } from '@/modules/page-builder/server/routes';
 import { paymentsRoutes } from '@/modules/payment/server/routes';
 import { productsRoutes } from '@/modules/product/server/routes';
 import { productCategoriesRoutes } from '@/modules/product/server/category.routes';
@@ -15,6 +23,14 @@ export const moduleRoutes = new Hono()
 	.route('/customers', customersRoutes)
 	.route('/invoices', invoicesRoutes)
 	.route('/pages', pagesRoutes)
+	.route('/posts', postsRoutes)
+	.route('/post-categories', categoriesRoutes)
+	.route('/albums', albumsRoutes)
+	.route('/download-collections', downloadsRoutes)
+	.route('/media', mediaRoutes)
+	.route('/menus', menusRoutes)
+	.route('/seo', seoRoutes)
+	.route('/site', siteRoutes)
 	.route('/payments', paymentsRoutes)
 	.route('/products', productsRoutes)
 	.route('/product-categories', productCategoriesRoutes)

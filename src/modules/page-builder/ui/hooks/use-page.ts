@@ -1,20 +1,43 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as pageApi from '@/modules/page-builder/ui/apis/page.api';
-import type { TCreatePageRequest, TSavePageDocumentRequest, TUpdatePageRequest } from '@/modules/page-builder/contracts';
+import type {
+	TBlockData,
+	TCreatePageRequest,
+	TCreatePostRequest,
+	TEntryType,
+	TPageDocument,
+	TSavePageDocumentRequest,
+	TUpdatePageRequest,
+	TUpdatePostRequest,
+} from '@/modules/page-builder/contracts';
+import type { TContentLocale } from '@/contracts';
 
 export const pageKeys = {
 	all: ['pages'] as const,
-	list: (params?: { page?: number; limit?: number; search?: string }) => [...pageKeys.all, 'list', params] as const,
-	detail: (id: string) => [...pageKeys.all, 'detail', id] as const,
+	list: (type: TEntryType, params?: pageApi.TEntryListParams) => [...pageKeys.all, 'list', type, params] as const,
+	detail: (type: TEntryType, id: string) => [...pageKeys.all, 'detail', type, id] as const,
 };
 
-export function usePages(params?: { page?: number; limit?: number; search?: string }) {
-	return useQuery({ queryKey: pageKeys.list(params), queryFn: () => pageApi.getPages(params) });
+export function usePages(type: TEntryType, params?: pageApi.TEntryListParams) {
+	return useQuery({ queryKey: pageKeys.list(type, params), queryFn: () => pageApi.getPages(type, params) });
 }
 
-export function usePage(id: string) {
+export function usePage(type: TEntryType, id: string) {
 	// The editor works on its own copy, so refetching behind its back would only mislead
-	return useQuery({ queryKey: pageKeys.detail(id), queryFn: () => pageApi.getPage(id), refetchOnWindowFocus: false, gcTime: 0 });
+	return useQuery({ queryKey: pageKeys.detail(type, id), queryFn: () => pageApi.getPage(type, id), refetchOnWindowFocus: false, gcTime: 0 });
+}
+
+/** What the blocks of a document list. Asked again only when one of those blocks changes */
+export function useBlockData(document: TPageDocument, locale: string): TBlockData | undefined {
+	const listing = document.sections.filter(({ block }) => block && ['latest-posts', 'album', 'downloads'].includes(block.type));
+	const { data } = useQuery({
+		queryKey: [...pageKeys.all, 'blocks', locale, listing.map(({ id, block }) => [id, block])],
+		queryFn: () => pageApi.getBlockData({ locale: locale as TContentLocale, document: { sections: listing } }),
+		enabled: listing.length > 0,
+		placeholderData: (previous) => previous,
+	});
+
+	return data;
 }
 
 function usePageMutation<TInput, TResult>(mutationFn: (input: TInput) => Promise<TResult>) {
@@ -28,8 +51,10 @@ function usePageMutation<TInput, TResult>(mutationFn: (input: TInput) => Promise
 
 export const useCreatePage = () => usePageMutation((data: TCreatePageRequest) => pageApi.createPage(data));
 export const useUpdatePage = () => usePageMutation(({ id, data }: { id: string; data: TUpdatePageRequest }) => pageApi.updatePage(id, data));
-export const useSavePageDocument = () =>
-	usePageMutation(({ id, data }: { id: string; data: TSavePageDocumentRequest }) => pageApi.savePageDocument(id, data));
-export const usePublishPage = () => usePageMutation((id: string) => pageApi.publishPage(id));
-export const useUnpublishPage = () => usePageMutation((id: string) => pageApi.unpublishPage(id));
-export const useDeletePage = () => usePageMutation((id: string) => pageApi.deletePage(id));
+export const useCreatePost = () => usePageMutation((data: TCreatePostRequest) => pageApi.createPost(data));
+export const useUpdatePost = () => usePageMutation(({ id, data }: { id: string; data: TUpdatePostRequest }) => pageApi.updatePost(id, data));
+export const useSavePageDocument = (type: TEntryType) =>
+	usePageMutation(({ id, data }: { id: string; data: TSavePageDocumentRequest }) => pageApi.savePageDocument(type, id, data));
+export const usePublishPage = (type: TEntryType) => usePageMutation((id: string) => pageApi.publishPage(type, id));
+export const useUnpublishPage = (type: TEntryType) => usePageMutation((id: string) => pageApi.unpublishPage(type, id));
+export const useDeletePage = (type: TEntryType) => usePageMutation((id: string) => pageApi.deletePage(type, id));

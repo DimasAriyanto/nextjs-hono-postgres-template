@@ -1,7 +1,8 @@
 /** Sections that lay themselves out. Carousels and the gallery lightbox need the browser */
 import { cn } from '@/libs/utils';
-import type { TPageBlock } from '@/modules/page-builder/contracts';
+import type { TBlockData, TPageBlock } from '@/modules/page-builder/contracts';
 import { CardCarousel, SlideCarousel } from './carousels';
+import { AlbumPictures, DownloadList, PostCards } from './content';
 import { Gallery } from './gallery';
 import { ButtonLink, Picture } from './parts';
 
@@ -106,8 +107,35 @@ function Milestones({ block }: { block: TBlockOf<'milestones'> }) {
 	);
 }
 
-export function BlockView({ block, editing }: { block: TPageBlock; editing: boolean }) {
+export function BlockView({ block, editing, data }: { block: TPageBlock; editing: boolean; data?: TBlockData[string] }) {
 	switch (block.type) {
+		case 'latest-posts': {
+			const posts = data && 'posts' in data ? data.posts : [];
+			if (!posts.length) return empty(editing, 'No published posts to show');
+			return (
+				<>
+					<Heading>{block.heading}</Heading>
+					<PostCards posts={posts} columns={block.columns} />
+				</>
+			);
+		}
+		case 'album':
+		case 'downloads': {
+			const collection = data && 'collection' in data ? data.collection : null;
+			if (!collection?.items.length) {
+				return empty(editing, block.type === 'album' ? 'Choose a published album with pictures' : 'Choose a published download collection with files');
+			}
+			return (
+				<>
+					<Heading>{block.heading || collection.title}</Heading>
+					{block.type === 'album' ? (
+						<AlbumPictures items={collection.items} columns={block.columns} lightbox={block.lightbox} editing={editing} />
+					) : (
+						<DownloadList items={collection.items} />
+					)}
+				</>
+			);
+		}
 		case 'hero':
 			return <Hero block={block} />;
 		case 'separator':

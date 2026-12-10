@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getContentLocale } from '@/features/setting/apis/get-content-locale';
 import { getPublicPage } from '@/modules/page-builder/ui/apis/page.api';
+import { toMetadata } from '@/modules/page-builder/ui/seo-metadata';
 import { PageRenderer } from '@/modules/page-builder/ui/components/page-renderer';
 
 type TProps = { params: Promise<{ slug: string }> };
@@ -14,7 +15,7 @@ export async function generateMetadata({ params }: TProps): Promise<Metadata> {
 	const page = await loadPage((await params).slug);
 	if (!page) return {};
 
-	return { title: page.title, description: page.seo_description ?? undefined, alternates: { canonical: `/${page.slug}` } };
+	return toMetadata(page, `/${page.slug}`);
 }
 
 export default async function PublicPage({ params }: TProps) {
@@ -24,5 +25,5 @@ export default async function PublicPage({ params }: TProps) {
 	// The home page has one address
 	if (page.is_home) redirect('/');
 
-	return <PageRenderer document={page.document} />;
+	return <PageRenderer document={page.document} data={page.blocks} />;
 }

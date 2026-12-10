@@ -1,4 +1,18 @@
 export default [
+	{ key: 'menu.post.view', menu: 'Post', action: 'view' },
+	{ key: 'menu.post.manage', menu: 'Post', action: 'manage' },
 	{ key: 'menu.page.view', menu: 'Page', action: 'view' },
 	{ key: 'menu.page.manage', menu: 'Page', action: 'manage' },
+	{ key: 'menu.media.view', menu: 'Media', action: 'view' },
+	{ key: 'menu.media.manage', menu: 'Media', action: 'manage' },
+	{ key: 'menu.album.view', menu: 'Album', action: 'view' },
+	{ key: 'menu.album.manage', menu: 'Album', action: 'manage' },
+	{ key: 'menu.download.view', menu: 'Download', action: 'view' },
+	{ key: 'menu.download.manage', menu: 'Download', action: 'manage' },
+	{ key: 'menu.navigation.view', menu: 'Navigation', action: 'view' },
+	{ key: 'menu.navigation.manage', menu: 'Navigation', action: 'manage' },
+	{ key: 'menu.seo.view', menu: 'Seo', action: 'view' },
+	{ key: 'menu.seo.manage', menu: 'Seo', action: 'manage' },
+	{ key: 'menu.appearance.view', menu: 'Appearance', action: 'view' },
+	{ key: 'menu.appearance.manage', menu: 'Appearance', action: 'manage' },
 ] as const;

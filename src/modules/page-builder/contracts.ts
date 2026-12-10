@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { TSeoFields } from './site-contracts';
 import { CONTENT_LOCALES } from '@/i18n/config';
 
 // ============================================
@@ -12,10 +13,13 @@ export const RESERVED_SLUGS = [
 	'articles',
 	'auth',
 	'contact',
+	'downloads',
 	'email-verified',
 	'forgot-password',
+	'galleries',
 	'gundala-admin',
 	'login',
+	'posts',
 	'preview',
 	'privacy-policy',
 	'register',
@@ -28,13 +32,13 @@ export const RESERVED_SLUGS = [
 const SAFE_LINK = /^(https?:\/\/|mailto:|tel:|#|\/(?!\/))/i;
 const SAFE_SOURCE = /^(https?:\/\/|\/(?!\/))/i;
 
-const linkUrl = z
+export const linkUrl = z
 	.string()
 	.trim()
 	.max(2000)
 	.refine((value) => value === '' || SAFE_LINK.test(value), 'Use a link starting with http(s)://, mailto:, tel:, / or #');
 
-const sourceUrl = z
+export const sourceUrl = z
 	.string()
 	.trim()
 	.max(2000)
@@ -140,6 +144,10 @@ export const pageBlockSchema = z.discriminatedUnion('type', [
 		lightbox: z.boolean(),
 		items: items({ url: sourceUrl, alt: text(300), caption: text(300) }, 60),
 	}),
+	// These three show content kept elsewhere; an empty ID means nothing is chosen yet
+	block('latest-posts', { heading: text(200), category_id: text(40), limit: z.number().int().min(1).max(12), columns: z.number().int().min(2).max(4) }),
+	block('album', { heading: text(200), album_id: text(40), columns: z.number().int().min(2).max(4), lightbox: z.boolean() }),
+	block('downloads', { heading: text(200), collection_id: text(40) }),
 	block('milestones', {
 		heading: text(300),
 		variant: z.enum(['timeline', 'cards']),
@@ -190,12 +198,14 @@ export type TPageDocument = z.infer<typeof pageDocumentSchema>;
 // REQUEST SCHEMAS
 // ============================================
 
-export const slugSchema = z
+export const baseSlugSchema = z
 	.string()
 	.trim()
 	.max(120)
-	.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and dashes')
-	.refine((value) => !RESERVED_SLUGS.includes(value), 'This address is already used by the app');
+	.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and dashes');
+
+/** Pages live at the top of the site, so they cannot take an address the app uses itself */
+export const slugSchema = baseSlugSchema.refine((value) => !RESERVED_SLUGS.includes(value), 'This address is already used by the app');
 
 const pageFields = {
 	title: z.string().trim().min(1, 'Title is required').max(200),
@@ -222,13 +232,170 @@ export type TSavePageDocumentRequest = z.infer<typeof savePageDocumentSchema>;
 export const publicPageQuerySchema = z.object({ locale: z.enum(CONTENT_LOCALES).optional() });
 
 // ============================================
+// POSTS, CATEGORIES, COLLECTIONS, MEDIA
+// ============================================
+
+export const CONTENT_STATUSES = ['draft', 'published', 'archived'] as const;
+export type TContentStatus = (typeof CONTENT_STATUSES)[number];
+
+/** Left blank, it is made from the title */
+const optionalSlug = z.union([z.literal(''), baseSlugSchema]).optional();
+const optionalId = z.string().uuid().nullable().optional();
+
+const postFields = {
+	title: z.string().trim().min(1, 'Title is required').max(200),
+	slug: optionalSlug,
+	locale: z.enum(CONTENT_LOCALES),
+	category_id: z.string().uuid('Choose a category'),
+	seo_description: z.string().trim().min(1, 'Description is required').max(180),
+	cover_url: sourceUrl.nullable().optional(),
+	/** In the future, the post stays hidden until then */
+	published_at: z.string().datetime({ offset: true }).nullable().optional(),
+};
+
+export const createPostSchema = z.object(postFields);
+export type TCreatePostRequest = z.infer<typeof createPostSchema>;
+
+export const updatePostSchema = z.object({ ...postFields, status: z.enum(CONTENT_STATUSES) }).partial();
+export type TUpdatePostRequest = z.infer<typeof updatePostSchema>;
+
+const categoryFields = {
+	name: z.string().trim().min(1, 'Name is required').max(180),
+	slug: optionalSlug,
+	locale: z.enum(CONTENT_LOCALES),
+	parent_id: optionalId,
+	description: z.string().trim().max(500).nullable().optional(),
+	is_active: z.boolean(),
+};
+
+export const createCategorySchema = z.object(categoryFields);
+export type TCreateCategoryRequest = z.infer<typeof createCategorySchema>;
+export const updateCategorySchema = z.object(categoryFields).partial();
+export type TUpdateCategoryRequest = z.infer<typeof updateCategorySchema>;
+
+export type TCategory = {
+	id: string;
+	locale: string;
+	parent_id: string | null;
+	name: string;
+	slug: string;
+	description: string | null;
+	is_active: boolean;
+	post_count: number;
+};
+
+export const collectionItemSchema = z.object({
+	url: sourceUrl.refine((value) => value !== '', 'A file is required'),
+	name: text(255),
+	caption: text(500),
+	mime_type: text(120),
+	size: z.number().int().nonnegative(),
+});
+export type TCollectionItem = z.infer<typeof collectionItemSchema>;
+
+const collectionFields = {
+	title: z.string().trim().min(1, 'Title is required').max(220),
+	slug: optionalSlug,
+	locale: z.enum(CONTENT_LOCALES),
+	subtitle: z.string().trim().max(220).nullable().optional(),
+	description: z.string().trim().max(5000).nullable().optional(),
+	activity_date: z.union([z.literal(''), z.string().date()]).nullable().optional(),
+	location: z.string().trim().max(220).nullable().optional(),
+	status: z.enum(CONTENT_STATUSES),
+	items: z.array(collectionItemSchema).max(200),
+};
+
+export const createCollectionSchema = z.object(collectionFields);
+export type TCreateCollectionRequest = z.infer<typeof createCollectionSchema>;
+export const updateCollectionSchema = z.object(collectionFields).partial();
+export type TUpdateCollectionRequest = z.infer<typeof updateCollectionSchema>;
+
+export type TCollection = {
+	id: string;
+	locale: string;
+	title: string;
+	slug: string;
+	subtitle: string | null;
+	description: string | null;
+	activity_date: string | null;
+	location: string | null;
+	status: TContentStatus;
+	items: TCollectionItem[];
+	updated_at: string;
+};
+
+export const folderSchema = z.object({ name: z.string().trim().min(1, 'Name is required').max(120), parent_id: optionalId });
+export type TFolderRequest = z.infer<typeof folderSchema>;
+
+export const createAssetSchema = z.object({
+	folder_id: optionalId,
+	name: z.string().trim().min(1).max(255),
+	url: sourceUrl.refine((value) => value !== '', 'A file is required'),
+	// Only files uploaded for the library, so deleting an asset cannot remove anything else
+	path: z.string().regex(/^media\/[\w-]+(\.\w+)?$/, 'Not a media library file'),
+	mime_type: z.string().min(1).max(120),
+	size: z.number().int().nonnegative(),
+	alt_text: z.string().trim().max(255).nullable().optional(),
+});
+export type TCreateAssetRequest = z.infer<typeof createAssetSchema>;
+
+export const updateAssetSchema = z
+	.object({ name: z.string().trim().min(1).max(255), alt_text: z.string().trim().max(255).nullable(), folder_id: z.string().uuid().nullable() })
+	.partial();
+export type TUpdateAssetRequest = z.infer<typeof updateAssetSchema>;
+
+export type TMediaFolder = { id: string; parent_id: string | null; name: string };
+export type TMediaAsset = {
+	id: string;
+	folder_id: string | null;
+	name: string;
+	url: string;
+	path: string;
+	mime_type: string;
+	size: number;
+	alt_text: string | null;
+	created_at: string;
+};
+
+// ---------- blocks that show other content ----------
+
+export type TPostCard = {
+	title: string;
+	slug: string;
+	locale: string;
+	seo_description: string | null;
+	cover_url: string | null;
+	published_at: string | null;
+	category: { name: string; slug: string } | null;
+};
+
+export type TPublicCollection = Omit<TCollection, 'status' | 'updated_at'>;
+
+/** What each such block of a document shows, by section ID */
+export type TBlockData = Record<string, { posts: TPostCard[] } | { collection: TPublicCollection }>;
+
+export const blockDataSchema = z.object({ locale: z.enum(CONTENT_LOCALES), document: pageDocumentSchema });
+export type TBlockDataRequest = z.infer<typeof blockDataSchema>;
+
+export const publicListQuerySchema = z.object({
+	locale: z.enum(CONTENT_LOCALES).optional(),
+	category: z.string().max(200).optional(),
+	page: z.coerce.number().int().min(1).optional(),
+});
+
+// ============================================
 // RESPONSE TYPES
 // ============================================
 
-export type TPageStatus = 'draft' | 'published';
+export type TPageStatus = TContentStatus;
+export type TEntryType = 'page' | 'post';
 
 export type TPageSummary = {
 	id: string;
+	type: TEntryType;
+	category_id: string | null;
+	category_name?: string | null;
+	cover_url: string | null;
 	locale: string;
 	title: string;
 	slug: string;
@@ -254,4 +421,9 @@ export type TPublicPage = {
 	seo_description: string | null;
 	published_at: string | null;
 	document: TPageDocument;
+	blocks: TBlockData;
+	/** `null` when nothing was set on the SEO page */
+	seo: TSeoFields | null;
 };
+
+export type TPublicPost = TPublicPage & Pick<TPostCard, 'cover_url' | 'category'> & { related: TPostCard[] };

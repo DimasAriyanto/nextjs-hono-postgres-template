@@ -38,9 +38,9 @@ export function PageListWrapper() {
 	const { role, permissions } = useAuthContext();
 	const canManage = role === 'admin' || (permissions ?? []).includes('menu.page.manage');
 
-	const { data, isLoading, isError } = usePages({ page, limit, search: keywords ?? undefined });
-	const deleteMutation = useDeletePage();
-	const unpublishMutation = useUnpublishPage();
+	const { data, isLoading, isError } = usePages('page', { page, limit, search: keywords ?? undefined });
+	const deleteMutation = useDeletePage('page');
+	const unpublishMutation = useUnpublishPage('page');
 
 	// Home pages sort first, so the first page of an unfiltered list tells whether there is one
 	const pages = data?.data ?? [];

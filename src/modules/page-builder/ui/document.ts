@@ -39,6 +39,9 @@ export const BLOCK_LABELS: Record<TBlockType, string> = {
 	'card-carousel': 'Card carousel',
 	gallery: 'Gallery',
 	milestones: 'Milestones',
+	'latest-posts': 'Latest posts',
+	album: 'Gallery album',
+	downloads: 'Download center',
 	separator: 'Separator',
 };
 
@@ -94,6 +97,9 @@ const DEFAULT_BLOCKS: { [T in TBlockType]: Extract<TPageBlock, { type: T }> } = 
 		items: [{ imageUrl: '', title: 'Card title', text: '', linkUrl: '', linkLabel: '' }],
 	},
 	gallery: { type: 'gallery', heading: '', layout: 'grid', columns: 3, aspect: 'square', showCaptions: false, lightbox: true, items: [] },
+	'latest-posts': { type: 'latest-posts', heading: 'Latest posts', category_id: '', limit: 3, columns: 3 },
+	album: { type: 'album', heading: '', album_id: '', columns: 3, lightbox: true },
+	downloads: { type: 'downloads', heading: '', collection_id: '' },
 	milestones: { type: 'milestones', heading: '', variant: 'timeline', items: [{ period: '2027', title: 'Milestone', text: '' }] },
 	separator: { type: 'separator', label: '', line: 'solid', align: 'center' },
 };

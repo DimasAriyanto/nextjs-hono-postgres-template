@@ -1,0 +1,63 @@
+/** What a module may add around the public site. The core renders it; without a module it uses its own defaults */
+import type { Metadata, MetadataRoute } from 'next';
+
+export type TSiteLink = {
+	id: string;
+	title: string;
+	description: string;
+	/** `null` for a heading that only groups its children */
+	href: string | null;
+	newTab: boolean;
+	/** Children open as a wide panel instead of a list */
+	mega: boolean;
+	children: TSiteLink[];
+};
+
+export type TSiteButton = {
+	id: string;
+	label: string;
+	url: string;
+	newTab: boolean;
+	variant: 'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'link';
+	size: 'sm' | 'default' | 'lg';
+};
+
+export type TSiteHeader = {
+	/** `classic` logo left and links right, `stacked` with a bar above, `centered` links below the logo, `actions` all in one row */
+	layout: 'classic' | 'stacked' | 'centered' | 'actions';
+	sticky: boolean;
+	/** Empty keeps the core links */
+	main: TSiteLink[];
+	/** Shown in the bar of the `stacked` layout */
+	secondary: TSiteLink[];
+	buttons: TSiteButton[];
+};
+
+export type TSiteFooter = {
+	layout: 'columns' | 'compact' | 'centered';
+	showMenu: boolean;
+	menuColumns: number;
+	main: TSiteLink[];
+	/** Small links beside the copyright. Empty keeps the core ones */
+	secondary: TSiteLink[];
+	showSocialLinks: boolean;
+	showCopyright: boolean;
+	copyrightText: string;
+	/** Extra lines of the contact column */
+	address: string;
+	mapUrl: string | null;
+	tagline: string;
+};
+
+export type TSiteColors = { primary: string; accent: string; background: string; foreground: string; muted: string };
+
+export type TSite = {
+	header: TSiteHeader;
+	footer: TSiteFooter;
+	/** Empty strings keep the default */
+	colors: TSiteColors;
+	metadata: Metadata;
+};
+
+export type TModuleSite = (locale: string) => Promise<TSite | null>;
+export type TModuleSitemap = (appUrl: string) => Promise<MetadataRoute.Sitemap>;

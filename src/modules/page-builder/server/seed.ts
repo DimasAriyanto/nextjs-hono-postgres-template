@@ -1,8 +1,12 @@
 import type { TModuleSeed } from '@/types/module';
 import { DEFAULT_CONTENT_LOCALE } from '@/i18n/config';
 import type { TElementType, TPageBlock, TPageElement, TPageSection } from '../contracts';
+import { categoryRepository } from './content-repository';
+import { albumService, categoryService, downloadService } from './content-service';
 import { pageRepository } from './repository';
-import { pageService } from './service';
+import { pageService, postService } from './service';
+import { menuRepository } from './site-repository';
+import { menuService } from './site-service';
 
 let ids = 0;
 const nextId = () => `demo-${++ids}`;
@@ -106,10 +110,9 @@ const feature = (title: string, text: string) => [
 	element('paragraph', { text }, 'center'),
 ];
 
-const seed: TModuleSeed = async () => {
-	if ((await pageRepository.count()) > 0) return 'skipped, already has data';
+const seedPages = async () => {
 
-	const home = await pageService.createPage({
+	const home = await pageService.create({
 		title: 'Beranda',
 		slug: 'beranda',
 		locale: DEFAULT_CONTENT_LOCALE,
@@ -143,7 +146,7 @@ const seed: TModuleSeed = async () => {
 	});
 	await pageService.publish(home.id);
 
-	await pageService.createPage({
+	await pageService.create({
 		title: 'Layanan',
 		slug: 'layanan',
 		locale: DEFAULT_CONTENT_LOCALE,
@@ -151,7 +154,7 @@ const seed: TModuleSeed = async () => {
 		document: { sections: [section({}, [element('heading', { text: 'Layanan kami', level: 1 }), element('list', { items: ['Konsultasi', 'Implementasi', 'Pelatihan'], ordered: false })])] },
 	});
 
-	const components = await pageService.createPage({
+	const components = await pageService.create({
 		title: 'Contoh Komponen',
 		slug: 'contoh-komponen',
 		locale: DEFAULT_CONTENT_LOCALE,
@@ -161,6 +164,58 @@ const seed: TModuleSeed = async () => {
 	await pageService.publish(components.id);
 
 	return '3 pages (home and component showcase published, one draft)';
+};
+
+const seedContent = async () => {
+	const locale = DEFAULT_CONTENT_LOCALE;
+	const news = await categoryService.create({ name: 'Berita', locale, is_active: true });
+	const notices = await categoryService.create({ name: 'Pengumuman', locale, is_active: true });
+
+	const posts = [
+		{ title: 'Website baru kami sudah hadir', category: news.id, description: 'Tampilan baru yang lebih ringan dan mudah dikelola.', publish: true },
+		{ title: 'Jam layanan selama libur', category: notices.id, description: 'Perubahan jam layanan pada hari libur nasional.', publish: true },
+		{ title: 'Rencana kegiatan tahun depan', category: news.id, description: 'Masih disusun, belum diterbitkan.', publish: false },
+	];
+	for (const { title, category, description, publish } of posts) {
+		const post = await postService.create({
+			title,
+			locale,
+			category_id: category,
+			seo_description: description,
+			document: { sections: [section({}, [element('paragraph', { text: description }), element('paragraph', { text: 'Ubah isi tulisan ini lewat menu Website, Posts.' })])] },
+		});
+		if (publish) await postService.publish(post.id);
+	}
+
+	// Without files: they have to be uploaded through the media library
+	await albumService.create({ title: 'Dokumentasi Kegiatan', locale, status: 'draft', items: [] });
+	await downloadService.create({ title: 'Brosur dan Formulir', locale, status: 'draft', items: [] });
+
+	return '2 categories, 3 posts, 1 album and 1 download collection';
+};
+
+const seedMenus = async () => {
+	const locale = DEFAULT_CONTENT_LOCALE;
+	const link = (title: string, url: string) => ({
+		id: nextId(), title, description: '', link_type: 'custom' as const, target_id: null, url, new_tab: false, submenu: 'dropdown' as const, visible: true, children: [],
+	});
+	const header = await menuService.create({ title: 'Menu utama', locale, placement: 'header-main', description: '', is_active: true });
+	await menuService.saveItems(header.id, {
+		revision: header.revision,
+		items: [link('Beranda', '/'), link('Berita', '/posts'), link('Galeri', '/galleries'), link('Unduhan', '/downloads'), link('Kontak', '/contact')],
+	});
+
+	return '1 header menu';
+};
+
+/** The parts are checked apart, so a site that already has pages still gets the demo posts */
+const seed: TModuleSeed = async () => {
+	const results: string[] = [];
+	if ((await pageRepository.count({ type: 'page' })) === 0) results.push(await seedPages());
+	if ((await categoryRepository.findAll({})).length === 0) results.push(await seedContent());
+	if ((await menuRepository.findAll()).length === 0) results.push(await seedMenus());
+
+	return results.join('; ') || 'skipped, already has data';
 };
 
 export default seed;
