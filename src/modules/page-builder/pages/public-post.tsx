@@ -3,6 +3,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getContentLocale } from '@/features/setting/apis/get-content-locale';
+import { getSettings } from '@/features/setting/apis/setting.api';
+import dayjs from '@/libs/dayjs';
+import { getAppUrl, toJsonLdScript } from '@/libs/seo';
+import type { TPublicPost } from '@/modules/page-builder/contracts';
 import { getPublicPost } from '@/modules/page-builder/ui/apis/page.api';
 import { PageRenderer } from '@/modules/page-builder/ui/components/page-renderer';
 import { toMetadata } from '@/modules/page-builder/ui/seo-metadata';
@@ -17,17 +21,47 @@ export async function generateMetadata({ params }: TProps): Promise<Metadata> {
 	const post = await loadPost((await params).slug);
 	if (!post) return {};
 
-	return toMetadata(post, `/posts/${post.slug}`, post.cover_url);
+	const metadata = toMetadata(post, `/posts/${post.slug}`, post.cover_url);
+
+	return { ...metadata, openGraph: { ...metadata.openGraph, type: 'article', publishedTime: isoTime(post.published_at) } };
+}
+
+/** The stored times are UTC without saying so */
+const isoTime = (value: string | null) => (value ? dayjs.utc(value).toISOString() : undefined);
+
+/** `Article` structured data, so search results can show the headline, picture and date */
+function articleJsonLd(post: TPublicPost, siteName: string) {
+	const appUrl = getAppUrl();
+	const url = `${appUrl}/posts/${post.slug}`;
+	const site = { '@type': 'Organization', name: siteName, url: appUrl };
+
+	return {
+		'@context': 'https://schema.org',
+		'@type': 'Article',
+		headline: post.title,
+		description: post.seo?.meta_description || post.seo_description || undefined,
+		image: post.cover_url ? [new URL(post.cover_url, appUrl).toString()] : undefined,
+		datePublished: isoTime(post.published_at),
+		dateModified: isoTime(post.updated_at),
+		inLanguage: post.locale,
+		articleSection: post.category?.name,
+		keywords: post.seo?.keywords || undefined,
+		author: site,
+		publisher: site,
+		mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+	};
 }
 
 export default async function PublicPostPage({ params }: TProps) {
 	const post = await loadPost((await params).slug);
 	if (!post) notFound();
 
+	const { data: settings } = await getSettings();
 	const en = post.locale === 'en';
 
 	return (
 		<article>
+			<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLdScript(articleJsonLd(post, settings.app_name)) }} />
 			<header className="mx-auto w-full max-w-3xl px-4 pt-12 text-center">
 				<p className="text-muted-foreground text-sm">
 					{post.category && (

@@ -14,7 +14,7 @@ export const bannersEn: TBannerItem[] = [
 		title: 'Modern Admin Dashboard',
 		subtitle: 'Manage users, roles and content with ease',
 		button_label: 'Explore Features',
-		button_link: '/articles',
+		button_link: '/contact',
 		text_align: 'left',
 	},
 	{
@@ -41,7 +41,7 @@ export const bannersId: TBannerItem[] = [
 		title: 'Dashboard Admin Modern',
 		subtitle: 'Kelola pengguna, peran, dan konten dengan mudah',
 		button_label: 'Jelajahi Fitur',
-		button_link: '/articles',
+		button_link: '/contact',
 		text_align: 'left',
 	},
 	{

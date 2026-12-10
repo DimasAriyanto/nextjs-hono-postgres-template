@@ -1,5 +1,4 @@
 import type { MetadataRoute } from 'next';
-import { getPublicArticles } from '@/features/article/apis/article.api';
 import { MODULE_SITEMAPS } from '@/modules/_generated/sitemap';
 
 // Fetches from the app's own API, which isn't reachable during `next build` —
@@ -9,29 +8,14 @@ export const dynamic = 'force-dynamic';
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 	const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
-	const { data: articles } = await getPublicArticles({ page: 1, limit: 100 });
-
-	const articleEntries: MetadataRoute.Sitemap = articles.map((article) => ({
-		url: `${appUrl}/articles/${article.slug}`,
-		lastModified: article.published_at ?? article.updated_at,
-		changeFrequency: 'monthly',
-		priority: 0.7,
-	}));
-
 	const moduleEntries = (await Promise.all(MODULE_SITEMAPS.map((entries) => entries(appUrl)))).flat();
 
-	return [
+	const entries: MetadataRoute.Sitemap = [
 		{
 			url: appUrl,
 			lastModified: new Date(),
 			changeFrequency: 'monthly',
 			priority: 1,
-		},
-		{
-			url: `${appUrl}/articles`,
-			lastModified: new Date(),
-			changeFrequency: 'weekly',
-			priority: 0.8,
 		},
 		{
 			url: `${appUrl}/about`,
@@ -57,7 +41,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 			changeFrequency: 'yearly',
 			priority: 0.3,
 		},
-		...articleEntries,
 		...moduleEntries,
 	];
+
+	// A module may list an address the core lists too
+	return [...new Map(entries.map((entry) => [entry.url, entry])).values()];
 }

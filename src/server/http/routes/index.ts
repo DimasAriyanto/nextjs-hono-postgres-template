@@ -5,8 +5,6 @@ import { rolesRoutes } from './roles.routes';
 import { permissionsRoutes } from './permissions.routes';
 import { notificationRoutes } from './notification.routes';
 import { uploadRoutes } from './upload.routes';
-import { articlesRoutes } from './articles.routes';
-import { articleCategoriesRoutes } from './article-categories.routes';
 import { galleriesRoutes } from './galleries.routes';
 import { settingsRoutes } from './settings.routes';
 import { currencyRoutes } from './currency.routes';
@@ -21,8 +19,6 @@ export const apiRoutes = new Hono()
 	.route('/permissions', permissionsRoutes)
 	.route('/notifications', notificationRoutes)
 	.route('/uploads', uploadRoutes)
-	.route('/articles', articlesRoutes)
-	.route('/article-categories', articleCategoriesRoutes)
 	.route('/galleries', galleriesRoutes)
 	.route('/settings', settingsRoutes)
 	.route('/currency', currencyRoutes)
@@ -30,4 +26,4 @@ export const apiRoutes = new Hono()
 	// Installed modules (src/modules)
 	.route('/', moduleRoutes);
 
-export { authRoutes, usersRoutes, rolesRoutes, permissionsRoutes, notificationRoutes, uploadRoutes, articlesRoutes, articleCategoriesRoutes, galleriesRoutes, settingsRoutes, currencyRoutes, faqsRoutes };
+export { authRoutes, usersRoutes, rolesRoutes, permissionsRoutes, notificationRoutes, uploadRoutes, galleriesRoutes, settingsRoutes, currencyRoutes, faqsRoutes };

@@ -8,7 +8,7 @@ export function getAppUrl(): string {
 /**
  * Serializes a JSON-LD object for embedding in a `<script type="application/ld+json">` tag via
  * `dangerouslySetInnerHTML`. `JSON.stringify` does not escape angle brackets, so admin-editable
- * text (article tags, FAQ answers, business address, ...) containing a literal closing script tag
+ * text (post titles, FAQ answers, business address, ...) containing a literal closing script tag
  * would otherwise terminate the tag early and let the rest be parsed as live HTML/script — this
  * replaces every angle bracket with its unicode escape, which is a no-op inside a JSON string but
  * is no longer a tag delimiter once it reaches the browser's HTML parser.

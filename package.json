@@ -18,6 +18,7 @@
     "db:sync-permissions": "npx tsx src/server/scripts/sync-permissions.ts",
     "db:seed": "npx tsx src/server/databases/seed.ts",
     "db:seed:demo": "npx tsx src/server/scripts/seed-demo.ts",
+    "content:import": "npx tsx src/modules/page-builder/server/import-legacy-cli.ts",
     "prepare": "husky || true"
   },
   "lint-staged": {

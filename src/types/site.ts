@@ -28,6 +28,8 @@ export type TSiteHeader = {
 	sticky: boolean;
 	/** Empty keeps the core links */
 	main: TSiteLink[];
+	/** Joined to the core links while `main` is empty, for what the module adds to the site */
+	defaultLinks?: TSiteLink[];
 	/** Shown in the bar of the `stacked` layout */
 	secondary: TSiteLink[];
 	buttons: TSiteButton[];

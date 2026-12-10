@@ -1,6 +1,5 @@
 {
 	"nav": {
-		"articles": "Artikel",
 		"gallery": "Galeri",
 		"login": "Masuk",
 		"register": "Daftar",
@@ -49,18 +48,6 @@
 			"saturday": "Sabtu",
 			"sunday": "Minggu"
 		}
-	},
-	"articles": {
-		"title": "Artikel",
-		"description": "Berita dan wawasan terbaru dari kami.",
-		"empty": "Belum ada artikel.",
-		"previous": "Sebelumnya",
-		"next": "Selanjutnya",
-		"page": "Halaman {page} dari {totalPages}",
-		"backToArticles": "Kembali ke Artikel",
-		"relatedArticles": "Artikel Terkait",
-		"latestArticles": "Artikel Terbaru",
-		"viewAll": "Lihat Semua"
 	},
 	"legal": {
 		"noContent": "Konten belum ditambahkan.",

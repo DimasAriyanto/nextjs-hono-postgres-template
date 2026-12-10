@@ -34,6 +34,13 @@ const nextConfig: NextConfig = {
 			},
 		],
 	},
+	async redirects() {
+		// Articles became posts; old links and search results still arrive here
+		return [
+			{ source: '/articles', destination: '/posts', permanent: true },
+			{ source: '/articles/:slug', destination: '/posts/:slug', permanent: true },
+		];
+	},
 	async headers() {
 		return [
 			{

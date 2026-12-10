@@ -6,7 +6,6 @@ import { eq } from 'drizzle-orm';
 import { hashPasswordSync } from '@/server/utils';
 import { MENU_PERMISSIONS } from '@/constants/permissions';
 import { SETTING_KEYS, SETTING_KEY_GROUP_MAP } from '@/contracts/setting';
-import { slugify } from '@/libs/string';
 import {
 	faqsEn,
 	faqsId,
@@ -24,8 +23,6 @@ import {
 	whatsappGreetingsId,
 	whatsappQuickRepliesEn,
 	whatsappQuickRepliesId,
-	articleCategoriesSeed,
-	articlesSeed,
 } from './mock-data';
 
 loadEnvConfig(process.cwd());
@@ -173,42 +170,6 @@ export async function seed() {
 		.returning();
 
 	console.log('global settings: ', insertedGlobalSettings);
-
-	await db
-		.insert(schema.ArticleCategoriesTable)
-		.values(articleCategoriesSeed.map((c) => ({ name: c.name, slug: slugify(c.name) })))
-		.onConflictDoNothing()
-		.returning();
-
-	const categories = await db.select().from(schema.ArticleCategoriesTable);
-	const categoryIdByName = new Map(categories.map((c) => [c.name, c.id]));
-
-	console.log('article categories: ', categories);
-
-	const [adminUser] = await db.select().from(schema.UsersTable).where(eq(schema.UsersTable.email, 'admin@gmail.com')).limit(1);
-
-	if (adminUser) {
-		const insertedArticles = await db
-			.insert(schema.ArticlesTable)
-			.values(
-				articlesSeed.map((article) => ({
-					title: article.title,
-					slug: slugify(article.title),
-					excerpt: article.excerpt,
-					content: article.content,
-					thumbnail_url: article.thumbnail_url,
-					status: article.status,
-					published_at: new Date().toISOString(),
-					author_id: adminUser.id,
-					category_id: categoryIdByName.get(article.category) ?? null,
-					tags: article.tags,
-				})),
-			)
-			.onConflictDoNothing()
-			.returning();
-
-		console.log('articles: ', insertedArticles);
-	}
 
 	console.log('Seeding complete!');
 	process.exit(0);

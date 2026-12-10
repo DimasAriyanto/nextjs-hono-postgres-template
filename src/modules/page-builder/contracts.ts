@@ -6,9 +6,11 @@ import { CONTENT_LOCALES } from '@/i18n/config';
 // PAGE DOCUMENT: section → column → element
 // ============================================
 
-/** Addresses the app already uses; a page cannot take them */
+/**
+ * Addresses the app already uses; a page cannot take them. The old about, privacy-policy and
+ * terms-of-service routes are left out: pages take over those addresses once the routes are gone.
+ */
 export const RESERVED_SLUGS = [
-	'about',
 	'api',
 	'articles',
 	'auth',
@@ -21,10 +23,8 @@ export const RESERVED_SLUGS = [
 	'login',
 	'posts',
 	'preview',
-	'privacy-policy',
 	'register',
 	'reset-password',
-	'terms-of-service',
 	'uploads',
 ];
 
@@ -426,4 +426,9 @@ export type TPublicPage = {
 	seo: TSeoFields | null;
 };
 
-export type TPublicPost = TPublicPage & Pick<TPostCard, 'cover_url' | 'category'> & { related: TPostCard[] };
+export type TPublicPost = TPublicPage &
+	Pick<TPostCard, 'cover_url' | 'category'> & {
+		/** When the version visitors see was published */
+		updated_at: string;
+		related: TPostCard[];
+	};
