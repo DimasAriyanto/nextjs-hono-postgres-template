@@ -1,3 +1,5 @@
+'use client';
+
 import Link from 'next/link';
 import {
 	Breadcrumb,
@@ -7,6 +9,7 @@ import {
 	BreadcrumbPage,
 	BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
+import { useAdminLayout } from '@/contexts/admin-layout-context';
 
 type BreadcrumbNavItem = {
 	label: string;
@@ -20,9 +23,12 @@ interface PageHeaderProps {
 }
 
 export function PageHeader({ breadcrumbs, title, description }: PageHeaderProps) {
+	// An area's header already shows where we are
+	const inArea = !!useAdminLayout()?.area;
+
 	return (
 		<div className="mb-6">
-			<Breadcrumb className="mb-3">
+			<Breadcrumb className={inArea ? 'hidden' : 'mb-3'}>
 				<BreadcrumbList>
 					{breadcrumbs.map((item, index) => {
 						const isLast = index === breadcrumbs.length - 1;

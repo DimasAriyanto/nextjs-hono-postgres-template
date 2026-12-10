@@ -1,0 +1,69 @@
+/** Small pieces shared by elements and blocks */
+import { cn } from '@/libs/utils';
+
+// Literal class names, so Tailwind finds them. Index = number of columns
+export const GRID_COLUMNS: Record<number, string> = {
+	1: '',
+	2: '@2xl:grid-cols-2',
+	3: '@2xl:grid-cols-2 @5xl:grid-cols-3',
+	4: '@2xl:grid-cols-2 @5xl:grid-cols-4',
+	5: '@2xl:grid-cols-3 @5xl:grid-cols-5',
+	6: '@2xl:grid-cols-3 @5xl:grid-cols-6',
+};
+
+// Any address can be entered, so next/image (which needs a host allowlist) is not used
+export function Picture({ src, alt, className }: { src: string; alt: string; className?: string }) {
+	// eslint-disable-next-line @next/next/no-img-element
+	return <img src={src} alt={alt} loading="lazy" className={className} />;
+}
+
+interface ButtonLinkProps {
+	label: string;
+	url: string;
+	variant?: 'primary' | 'outline';
+	newTab?: boolean;
+}
+
+export function ButtonLink({ label, url, variant = 'primary', newTab }: ButtonLinkProps) {
+	return (
+		<a
+			href={url || undefined}
+			target={newTab ? '_blank' : undefined}
+			rel={newTab ? 'noopener noreferrer' : undefined}
+			className={cn(
+				'inline-flex items-center rounded-md px-5 py-2.5 text-sm font-medium transition-opacity hover:opacity-90',
+				variant === 'primary'
+					? // Stays visible on a section that is itself in the primary colour
+						'bg-primary text-primary-foreground in-data-[background=primary]:bg-background in-data-[background=primary]:text-foreground'
+					: 'border border-current',
+			)}
+		>
+			{label}
+		</a>
+	);
+}
+
+interface CardProps {
+	imageUrl: string;
+	title: string;
+	text: string;
+	linkUrl: string;
+	linkLabel: string;
+}
+
+export function Card({ imageUrl, title, text, linkUrl, linkLabel }: CardProps) {
+	return (
+		<article className="flex h-full flex-col overflow-hidden rounded-lg border border-current/15 text-left">
+			{imageUrl && <Picture src={imageUrl} alt="" className="aspect-video w-full object-cover" />}
+			<div className="flex flex-1 flex-col gap-2 p-4">
+				{title && <h3 className="font-semibold">{title}</h3>}
+				{text && <p className="text-sm whitespace-pre-line opacity-80">{text}</p>}
+				{linkUrl && (
+					<a href={linkUrl} className="mt-auto pt-2 text-sm font-medium underline-offset-4 hover:underline">
+						{linkLabel || 'Read more'} →
+					</a>
+				)}
+			</div>
+		</article>
+	);
+}

@@ -95,7 +95,7 @@ export function GalleryListWrapper() {
 			<PageHeader
 				breadcrumbs={[
 					{ label: 'Dashboard', href: '/gundala-admin/d' },
-					{ label: 'Content Management' },
+					{ label: 'Website' },
 					{ label: 'Gallery' },
 				]}
 				title="Gallery"

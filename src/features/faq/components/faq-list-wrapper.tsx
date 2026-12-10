@@ -93,7 +93,7 @@ export function FaqListWrapper() {
 			<PageHeader
 				breadcrumbs={[
 					{ label: 'Dashboard', href: '/gundala-admin/d' },
-					{ label: 'Content Management' },
+					{ label: 'Website' },
 					{ label: 'FAQ' },
 				]}
 				title="FAQ"

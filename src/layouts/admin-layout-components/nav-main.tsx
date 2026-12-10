@@ -55,7 +55,9 @@ export function NavMain({
           const hasSubItems = item.items && item.items.length > 0
           const isParentActive = hasSubItems
             ? item.items!.some((sub) => pathname === sub.url)
-            : pathname === item.url
+            // Pages below an entry, such as an editor, keep it highlighted. Not the dashboard,
+            // which every admin page is below
+            : pathname === item.url || (item.url !== "/gundala-admin/d" && pathname.startsWith(`${item.url}/`))
 
           return hasSubItems ? (
             <Collapsible
@@ -89,7 +91,7 @@ export function NavMain({
             </Collapsible>
           ) : (
             <SidebarMenuItem key={item.title}>
-              <SidebarMenuButton tooltip={item.title} isActive={pathname === item.url} asChild>
+              <SidebarMenuButton tooltip={item.title} isActive={isParentActive} className="data-[active=true]:[&>svg]:text-primary" asChild>
                 <Link href={item.url} onClick={handleLinkClick}>
                   {item.icon && <item.icon />}
                   <span>{item.title}</span>

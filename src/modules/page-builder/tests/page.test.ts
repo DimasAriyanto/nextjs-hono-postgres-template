@@ -1,7 +1,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addColumn, addSection, createElement, createSection, duplicateNode, findNode, moveNode, removeNode, updateColumn } from '@/modules/page-builder/ui/document';
-import { pageDocumentSchema, type TPageDocument } from '@/modules/page-builder/contracts';
+import {
+	addColumn,
+	addSection,
+	BLOCK_LABELS,
+	createBlockSection,
+	createElement,
+	createSection,
+	dropNode,
+	duplicateNode,
+	ELEMENT_LABELS,
+	findNode,
+	moveNode,
+	removeNode,
+	updateColumn,
+} from '@/modules/page-builder/ui/document';
+import { createHistory, record, redo, undo } from '@/modules/page-builder/ui/history';
+import seed from '@/modules/page-builder/server/seed';
+import { pageDocumentSchema, type TBlockType, type TElementType, type TPageDocument } from '@/modules/page-builder/contracts';
 import { videoSource } from '@/modules/page-builder/ui/video';
 import { call, createUser, fails, ok } from '../../../../tests/helpers';
 
@@ -145,4 +161,101 @@ test('video addresses', () => {
 	assert.equal(videoSource('https://vimeo.com/123456')?.url, 'https://player.vimeo.com/video/123456');
 	assert.equal(videoSource('/uploads/clip.mp4')?.kind, 'file');
 	assert.equal(videoSource(''), null);
+});
+
+test('every element and block starts out valid', () => {
+	const column = createSection(1);
+	column.columns[0].elements = (Object.keys(ELEMENT_LABELS) as TElementType[]).map(createElement);
+	const sections = [column, ...(Object.keys(BLOCK_LABELS) as TBlockType[]).map(createBlockSection)];
+
+	assert.equal(pageDocumentSchema.safeParse({ sections }).error, undefined);
+});
+
+test('a section holds either columns or a block, and block links are checked', async () => {
+	const page = await create('Blok');
+	const hero = createBlockSection('hero');
+	const saved = await save(page, hero);
+	assert.equal(saved.document.sections[0].block.type, 'hero');
+
+	const reject = (broken: unknown) =>
+		fails('PUT', `/pages/${page.id}/document`, { revision: saved.revision, document: { sections: [broken] } }, 400, /./);
+	await reject({ ...hero, columns: createSection(1).columns });
+	await reject({ ...createSection(1), columns: [] });
+	await reject({ ...hero, block: { ...hero.block, primaryUrl: 'javascript:alert(1)' } });
+	const carousel = createBlockSection('carousel');
+	assert.ok(carousel.block?.type === 'carousel');
+	carousel.block.items[0].imageUrl = 'javascript:alert(1)';
+	await reject(carousel);
+});
+
+test('dragging moves sections, columns and elements', () => {
+	const two = createSection(2);
+	const one = createSection(1);
+	const hero = createBlockSection('hero');
+	const [left, right] = two.columns;
+	const [a, b] = [createElement('heading'), createElement('badge')];
+	left.elements = [a, b];
+	const document: TPageDocument = { sections: [two, one, hero] };
+	const ids = (list: { id: string }[]) => list.map((item) => item.id);
+	const drop = (source: Parameters<typeof dropNode>[1], targetId: string | null, after: boolean) => dropNode(document, source, { targetId, after });
+
+	// within a column, downwards and upwards
+	assert.deepEqual(ids(drop({ id: a.id }, b.id, true)!.document.sections[0].columns[0].elements), [b.id, a.id]);
+	assert.deepEqual(ids(drop({ id: b.id }, a.id, false)!.document.sections[0].columns[0].elements), [b.id, a.id]);
+	// into another column, and a new one from the palette
+	const moved = drop({ id: a.id }, right.id, false)!.document.sections[0].columns;
+	assert.deepEqual([ids(moved[0].elements), ids(moved[1].elements)], [[b.id], [a.id]]);
+	const added = drop({ element: 'video' }, a.id, false)!;
+	assert.equal(added.document.sections[0].columns[0].elements[0].id, added.id);
+
+	// sections
+	assert.deepEqual(ids(drop({ id: two.id }, hero.id, true)!.document.sections), [one.id, hero.id, two.id]);
+	assert.deepEqual(ids(drop({ id: hero.id }, two.id, false)!.document.sections), [hero.id, two.id, one.id]);
+	assert.deepEqual(ids(drop({ id: two.id }, null, false)!.document.sections), [one.id, hero.id, two.id]);
+	assert.equal(drop({ block: 'gallery' }, one.id, true)!.document.sections[2].block?.type, 'gallery');
+
+	// columns, also into another section
+	assert.deepEqual(ids(drop({ id: right.id }, left.id, false)!.document.sections[0].columns), [right.id, left.id]);
+	const across = drop({ id: right.id }, one.columns[0].id, true)!.document;
+	assert.deepEqual([across.sections[0].columns.length, across.sections[1].columns.length], [1, 2]);
+
+	// refused: a section's only column leaving, nodes onto the wrong kind, onto itself
+	assert.equal(drop({ id: one.columns[0].id }, left.id, true), null);
+	assert.equal(drop({ id: a.id }, one.id, true), null);
+	assert.equal(drop({ id: two.id }, a.id, true), null);
+	assert.equal(drop({ id: a.id }, a.id, true), null);
+	assert.equal(drop({ element: 'badge' }, hero.id, true), null);
+});
+
+test('undo and redo step through changes, merging quick typing', () => {
+	const doc = (): TPageDocument => ({ sections: [createSection(1)] });
+	const [first, second, third, fourth] = [doc(), doc(), doc(), doc()];
+
+	let history = record(createHistory(first), second, 'e1', 1000);
+	history = record(history, third, 'e1', 1500);
+	assert.equal(history.past.length, 1);
+	history = record(history, fourth, 'e1', 9000);
+	assert.equal(history.past.length, 2);
+
+	history = undo(history);
+	assert.equal(history.present, third);
+	history = undo(history);
+	assert.equal(history.present, first);
+	assert.equal(undo(history), history);
+	history = redo(history);
+	assert.equal(history.present, third);
+
+	// A new change drops what could have been redone
+	history = record(history, second, null, 10_000);
+	assert.equal(history.future.length, 0);
+});
+
+test('the demo pages pass validation', async () => {
+	for (const page of await ok('GET', '/pages?limit=100')) await ok('DELETE', `/pages/${page.id}`);
+	assert.match(await seed(), /3 pages/);
+
+	for (const summary of await ok('GET', '/pages')) {
+		const { document } = await ok('GET', `/pages/${summary.id}`);
+		assert.equal(pageDocumentSchema.safeParse(document).error, undefined, summary.slug);
+	}
 });

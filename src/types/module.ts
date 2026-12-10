@@ -7,6 +7,11 @@ import type { TMenuPermissionKey } from '@/constants/permissions';
 export type TModuleMenuItem = {
 	/** Sidebar group label. Joins an existing group with the same label, otherwise creates one */
 	group: string;
+	/**
+	 * Puts the entry in a sidebar of its own, opened from a single link in the main one.
+	 * `website` holds everything about the public site
+	 */
+	area?: 'website';
 	title: string;
 	url: string;
 	icon: LucideIcon;

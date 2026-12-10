@@ -3,62 +3,54 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, ExternalLink, Loader2, Monitor, Settings2, Smartphone, Tablet } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
-import { StatusBadge } from '@/components/ui/status-badge';
+import { useWorkspace } from '@/contexts/admin-layout-context';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { toastMutationError } from '@/libs/toast';
-import { pageDocumentSchema, type TPage } from '@/modules/page-builder/contracts';
-import { addSection, createSection, findNode } from '@/modules/page-builder/ui/document';
+import { pageDocumentSchema, type TPage, type TPageDocument } from '@/modules/page-builder/contracts';
+import { dropNode, findNode, removeNode, type TDragSource } from '@/modules/page-builder/ui/document';
+import { createHistory, record, redo, replacePresent, undo } from '@/modules/page-builder/ui/history';
 import { usePage, usePublishPage, useSavePageDocument } from '@/modules/page-builder/ui/hooks/use-page';
-import { publicPath } from '@/modules/page-builder/ui/components/page-columns';
 import { PageFormModal } from '@/modules/page-builder/ui/components/page-form-modal';
-import { PageRenderer } from '@/modules/page-builder/ui/components/page-renderer';
+import { EditorCanvas, type TViewport } from './canvas';
+import { ComponentPanel } from './component-panel';
 import { Inspector } from './inspector';
-
-/** The width the page is laid out at. Desktop is at least this, and wider if there is room */
-const VIEWPORTS = [
-	{ key: 'desktop', label: 'Desktop', icon: Monitor, width: 1024 },
-	{ key: 'tablet', label: 'Tablet', icon: Tablet, width: 768 },
-	{ key: 'mobile', label: 'Mobile', icon: Smartphone, width: 390 },
-] as const;
-
-/**
- * Lays the page out at the chosen width and shrinks it when the canvas is narrower, so a desktop
- * layout stays a desktop layout beside the sidebar and inspector.
- */
-function Canvas({ viewport, onClick, children }: { viewport: (typeof VIEWPORTS)[number]['key']; onClick: () => void; children: React.ReactNode }) {
-	const [available, setAvailable] = useState(0);
-	const measure = useCallback((element: HTMLDivElement | null) => {
-		if (!element) return;
-
-		const observer = new ResizeObserver(([entry]) => setAvailable(entry.contentRect.width));
-		observer.observe(element);
-		return () => observer.disconnect();
-	}, []);
-
-	const target = VIEWPORTS.find((item) => item.key === viewport)!.width;
-	const width = viewport === 'desktop' ? Math.max(target, available) : target;
-	const zoom = available ? Math.min(1, available / width) : 1;
-
-	return (
-		// Clicking the grey area around the page clears the selection
-		<div ref={measure} className="h-[calc(100vh-12rem)] min-h-[420px] overflow-auto rounded-lg border bg-muted/40 p-3" onClick={onClick}>
-			<div className="mx-auto min-h-full bg-background shadow-sm" style={{ width, zoom }}>
-				{children}
-			</div>
-		</div>
-	);
-}
+import { useEditorSettings } from './settings';
+import { Structure } from './structure';
+import { EditorToolbar } from './toolbar';
+import { nodeLabel } from './tools';
+import { useCanvasDrag } from './use-canvas-drag';
 
 function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => void }) {
 	const router = useRouter();
 	const [page, setPage] = useState(initial);
-	const [document, setDocument] = useState(initial.document);
+	const [history, setHistory] = useState(() => createHistory(initial.document));
+	// Bumped by undo and redo, so inputs that read their value only once start over
+	const [generation, setGeneration] = useState(0);
+	const document = history.present;
 	const [selectedId, setSelectedId] = useState<string | null>(null);
-	const [viewport, setViewport] = useState<(typeof VIEWPORTS)[number]['key']>('desktop');
+	const [viewport, setViewport] = useState<TViewport>('desktop');
 	const [showSettings, setShowSettings] = useState(false);
+	const [settings, setSettings] = useEditorSettings();
+	const [tab, setTab] = useState('components');
+	const [panelOpen, setPanelOpen] = useState(false);
+	const [pendingRemove, setPendingRemove] = useState<string | null>(null);
+	const [leaving, setLeaving] = useState(false);
+	// Bumped by "Reload canvas", which restarts carousels and the like
+	const [canvasRun, setCanvasRun] = useState(0);
+	const isMobile = useIsMobile();
 
 	const saveMutation = useSavePageDocument();
 	const publishMutation = usePublishPage();
@@ -66,14 +58,29 @@ function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => 
 	// Compared by value, so undoing a change by hand clears the flag
 	const dirty = JSON.stringify(document) !== JSON.stringify(page.document);
 
+	const change = useCallback((next: TPageDocument, mergeKey?: string) => {
+		setHistory((current) => record(current, next, mergeKey ?? null, Date.now()));
+	}, []);
+
+	const step = useCallback((direction: typeof undo) => {
+		setHistory(direction);
+		setGeneration((value) => value + 1);
+	}, []);
+
+	const drag = useCanvasDrag(document, (next, id) => {
+		change(next);
+		setSelectedId(id);
+	});
+
 	/** Returns whether the draft is now stored */
 	const save = useCallback(async () => {
 		const parsed = pageDocumentSchema.safeParse(document);
 		if (!parsed.success) {
 			const issue = parsed.error.issues[0];
 			// Point at the broken element
-			const [, section, , column, , element] = issue.path;
-			setSelectedId(document.sections[section as number]?.columns[column as number]?.elements[element as number]?.id ?? null);
+			const [, sectionIndex, , columnIndex, , elementIndex] = issue.path;
+			const section = document.sections[sectionIndex as number];
+			setSelectedId(section?.columns[columnIndex as number]?.elements[elementIndex as number]?.id ?? section?.id ?? null);
 			toast.error(issue.message);
 			return false;
 		}
@@ -82,7 +89,7 @@ function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => 
 			const { data } = await saveMutation.mutateAsync({ id: page.id, data: { revision: page.revision, document } });
 			setPage(data);
 			// Keep anything typed while the request was running
-			setDocument((current) => (current === document ? data.document : current));
+			setHistory((current) => (current.present === document ? replacePresent(current, data.document) : current));
 			return true;
 		} catch (error) {
 			toastMutationError(error);
@@ -110,9 +117,22 @@ function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => 
 			if (dirty) event.preventDefault();
 		};
 		const shortcut = (event: KeyboardEvent) => {
-			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+			if (!event.ctrlKey && !event.metaKey) return;
+			const key = event.key.toLowerCase();
+
+			if (key === 's') {
 				event.preventDefault();
 				if (dirty && !busy) void handleSave();
+				return;
+			}
+
+			// Inside a text field these keys undo the typing there
+			const target = event.target as HTMLElement;
+			if (target.isContentEditable || target.matches('input, textarea')) return;
+
+			if (key === 'z' || key === 'y') {
+				event.preventDefault();
+				step(key === 'y' || event.shiftKey ? redo : undo);
 			}
 		};
 
@@ -122,82 +142,158 @@ function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => 
 			window.removeEventListener('beforeunload', warn);
 			window.removeEventListener('keydown', shortcut);
 		};
-	}, [dirty, busy, handleSave]);
+	}, [dirty, busy, handleSave, step]);
 
-	const leave = () => {
-		if (!dirty || window.confirm('Leave without saving your changes?')) router.push('/gundala-admin/d/page-builder');
+	const goBack = () => router.push('/gundala-admin/d/page-builder');
+	const leave = () => (dirty ? setLeaving(true) : goBack());
+	useWorkspace('Pages', leave);
+
+	/** Adds at the end of the page */
+	const append = (source: TDragSource) => {
+		const dropped = dropNode(document, source, { targetId: null, after: false });
+		if (!dropped) return;
+
+		change(dropped.document);
+		setSelectedId(dropped.id);
 	};
 
+	const remove = (id: string) => {
+		const node = findNode(document, id);
+		if (!node) return;
+
+		change(removeNode(document, id));
+		setSelectedId(node.kind === 'element' ? node.column.id : node.kind === 'column' ? node.section.id : null);
+	};
+	const requestRemove = (id: string) => (settings.confirmDelete ? setPendingRemove(id) : remove(id));
+	const pendingNode = findNode(document, pendingRemove);
+
+	const handleReset = () => {
+		change(page.document);
+		setGeneration((value) => value + 1);
+		setSelectedId(null);
+	};
+
+	/** Opens the saved draft in a new tab */
+	const handlePreview = async () => {
+		// Opened before saving, or the browser blocks it as a pop-up
+		const tab = window.open('about:blank', '_blank');
+		if (!tab) return toast.error('Allow pop-ups to open the preview');
+		tab.opener = null;
+
+		if (dirty && !(await save())) return tab.close();
+		tab.location.replace(`/preview/${page.id}`);
+	};
+
+	const select = (id: string | null) => {
+		setSelectedId(id);
+		if (id) setTab('components');
+	};
+
+	const panel = (
+		<ComponentPanel
+			tab={tab}
+			onTabChange={setTab}
+			settings={settings}
+			onSettingsChange={setSettings}
+			components={
+				<Inspector
+					key={generation}
+					document={document}
+					selectedId={findNode(document, selectedId) ? selectedId : null}
+					onSelect={setSelectedId}
+					onChange={change}
+					onRemove={requestRemove}
+					paletteDrag={drag.paletteProps}
+				/>
+			}
+			structure={<Structure document={document} selectedId={selectedId} onSelect={setSelectedId} onEdit={select} onRemove={requestRemove} />}
+		/>
+	);
+
 	return (
-		<div className="flex flex-col gap-3">
-			<div className="flex flex-wrap items-center gap-2">
-				<Button variant="ghost" size="sm" onClick={leave}>
-					<ArrowLeft className="size-4 mr-1" />
-					Pages
-				</Button>
-				<h1 className="max-w-[240px] truncate font-semibold">{page.title}</h1>
-				<StatusBadge status={page.status} />
-				{(dirty || (page.status === 'published' && page.has_unpublished_changes)) && (
-					<span className="text-xs text-muted-foreground">{dirty ? 'Unsaved changes' : 'Saved, not yet published'}</span>
-				)}
-
-				<div className="ml-auto flex flex-wrap items-center gap-2">
-					<div className="flex items-center rounded-md border p-0.5">
-						{VIEWPORTS.map(({ key, label, icon: Icon }) => (
-							<Button key={key} variant={viewport === key ? 'secondary' : 'ghost'} size="sm" className="h-7 w-8 p-0" onClick={() => setViewport(key)} title={label} aria-label={label} aria-pressed={viewport === key}>
-								<Icon className="size-4" />
-							</Button>
-						))}
-					</div>
-					<Button variant="outline" size="sm" onClick={() => setShowSettings(true)} disabled={dirty} title={dirty ? 'Save the draft first' : 'Page settings'}>
-						<Settings2 className="size-4 mr-1" />
-						Settings
-					</Button>
-					{page.status === 'published' && (
-						<Button variant="outline" size="sm" asChild>
-							<Link href={publicPath(page)} target="_blank">
-								<ExternalLink className="size-4 mr-1" />
-								View
-							</Link>
-						</Button>
-					)}
-					<Button variant="outline" size="sm" onClick={handleSave} disabled={!dirty || busy}>
-						{saveMutation.isPending && <Loader2 className="size-4 mr-1 animate-spin" />}
-						Save draft
-					</Button>
-					<Button size="sm" onClick={handlePublish} disabled={busy || (!dirty && !page.has_unpublished_changes)}>
-						{publishMutation.isPending && <Loader2 className="size-4 mr-1 animate-spin" />}
-						Publish
-					</Button>
-				</div>
-			</div>
-
-			<div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
-				<Canvas viewport={viewport} onClick={() => setSelectedId(null)}>
-					{document.sections.length === 0 ? (
-						<div className="flex min-h-[320px] flex-col items-center justify-center gap-3 p-6 text-center">
-							<p className="text-muted-foreground">This page is empty.</p>
-							<Button
-								size="sm"
-								onClick={(event) => {
-									event.stopPropagation();
-									const section = createSection(1);
-									setDocument(addSection(document, section));
-									setSelectedId(section.columns[0].id);
-								}}
-							>
-								Add a section
-							</Button>
-						</div>
-					) : (
-						<PageRenderer document={document} editor={{ selectedId, onSelect: setSelectedId }} />
-					)}
-				</Canvas>
-
-				<aside className="h-[calc(100vh-12rem)] min-h-[420px] overflow-y-auto rounded-lg border p-3" aria-label="Inspector">
-					<Inspector document={document} selectedId={findNode(document, selectedId) ? selectedId : null} onSelect={setSelectedId} onChange={setDocument} />
+		<>
+			{!isMobile && (
+				<aside aria-label="Content editor panel" className="hidden h-full w-80 shrink-0 py-2 pr-2 md:flex">
+					{panel}
 				</aside>
+			)}
+			<div className="flex min-w-0 flex-1 flex-col gap-2 py-2 pr-2 pl-2 md:pl-0">
+				<EditorToolbar
+					title={page.title}
+					viewport={viewport}
+					onViewport={setViewport}
+					dirty={dirty}
+					busy={busy}
+					saving={saveMutation.isPending}
+					publishing={publishMutation.isPending}
+					canPublish={dirty || page.has_unpublished_changes}
+					canUndo={history.past.length > 0}
+					canRedo={history.future.length > 0}
+					onUndo={() => step(undo)}
+					onRedo={() => step(redo)}
+					onReset={handleReset}
+					onSave={handleSave}
+					onPublish={handlePublish}
+					onPreview={handlePreview}
+					onReload={() => setCanvasRun((value) => value + 1)}
+					onSettings={() => setShowSettings(true)}
+					onBack={leave}
+					onOpenPanel={() => setPanelOpen(true)}
+				/>
+				<EditorCanvas
+					key={canvasRun}
+					viewport={viewport}
+					document={document}
+					editor={{ selectedId, onSelect: select, dragProps: drag.nodeProps, drop: drag.indicator, guides: settings.showGuides }}
+					dragProps={drag.canvasProps}
+					published={page.status === 'published'}
+					isHome={page.is_home}
+					note={dirty ? 'Unsaved changes' : page.status === 'published' && page.has_unpublished_changes ? 'Saved, not yet published' : null}
+					onClearSelection={() => setSelectedId(null)}
+					onAdd={append}
+				/>
 			</div>
+
+			{isMobile && (
+				<Sheet open={panelOpen} onOpenChange={setPanelOpen}>
+					<SheetContent side="left" className="p-2 pt-10" aria-describedby={undefined}>
+						<SheetTitle className="sr-only">Content editor panel</SheetTitle>
+						{panel}
+					</SheetContent>
+				</Sheet>
+			)}
+
+			<AlertDialog open={!!pendingNode} onOpenChange={(open) => !open && setPendingRemove(null)}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Delete {pendingNode && nodeLabel(pendingNode).toLowerCase()}?</AlertDialogTitle>
+						<AlertDialogDescription>
+							{pendingNode?.kind === 'element' ? 'It is removed from the page.' : 'Everything inside it is removed as well.'}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={() => pendingRemove && remove(pendingRemove)}>
+							Delete
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
+
+			<AlertDialog open={leaving} onOpenChange={setLeaving}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
+						<AlertDialogDescription>Your edits to this page are lost if you leave now.</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Stay in the editor</AlertDialogCancel>
+						<AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={goBack}>
+							Discard and leave
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 
 			<PageFormModal
 				isOpen={showSettings}
@@ -207,7 +303,7 @@ function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => 
 				}}
 				page={page}
 			/>
-		</div>
+		</>
 	);
 }
 
@@ -215,9 +311,9 @@ export function PageEditor() {
 	const { id } = useParams<{ id: string }>();
 	const { data, isLoading, isError, refetch, dataUpdatedAt } = usePage(id);
 	// Bumped after the settings dialog, to restart the editor from fresh data
-	const [generation, setGeneration] = useState(0);
+	const [restarts, setRestarts] = useState(0);
 
-	if (isLoading) return <Skeleton className="h-[70vh] w-full" />;
+	if (isLoading) return <Skeleton className="m-2 h-[70vh] w-full" />;
 	if (isError || !data) {
 		return (
 			<p className="text-sm text-muted-foreground">
@@ -228,12 +324,12 @@ export function PageEditor() {
 
 	return (
 		<EditorSurface
-			key={`${data.data.id}-${generation}`}
+			key={`${data.data.id}-${restarts}`}
 			initial={data.data}
 			onReload={async () => {
 				const previous = dataUpdatedAt;
 				const result = await refetch();
-				if (result.dataUpdatedAt !== previous) setGeneration((value) => value + 1);
+				if (result.dataUpdatedAt !== previous) setRestarts((value) => value + 1);
 			}}
 		/>
 	);
