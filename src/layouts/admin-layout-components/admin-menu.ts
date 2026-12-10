@@ -6,7 +6,6 @@ import {
   HelpCircle,
   Images,
   LayoutDashboard,
-  Newspaper,
   Settings,
   Shield,
   Users,
@@ -64,12 +63,6 @@ const coreMenuGroups: MenuGroup[] = [
     label: "Content",
     area: "website",
     items: [
-      {
-        title: "Article",
-        url: "/gundala-admin/d/article",
-        icon: Newspaper,
-        permission: "menu.article.view",
-      },
       {
         title: "Photos",
         url: "/gundala-admin/d/gallery",

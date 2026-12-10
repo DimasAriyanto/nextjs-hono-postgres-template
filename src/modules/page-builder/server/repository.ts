@@ -143,6 +143,7 @@ export const pageRepository = {
 				title: PageVersionsTable.title,
 				seo_description: PageVersionsTable.seo_description,
 				document: PageVersionsTable.document,
+				updated_at: PageVersionsTable.created_at,
 				slug: PagesTable.slug,
 				locale: PagesTable.locale,
 				is_home: PagesTable.is_home,

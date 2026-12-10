@@ -285,6 +285,10 @@ export const siteService = {
 			...collections.map((item) => ({ path: `/${item.kind === 'album' ? 'galleries' : 'downloads'}/${item.slug}`, updated_at: item.updated_at })),
 		];
 
+		// The list of posts, as fresh as its newest one
+		const posts = entries.filter((entry) => entry.type === 'post').map((entry) => entry.updated_at);
+		if (posts.length) paths.push({ path: '/posts', updated_at: posts.sort().at(-1)! });
+
 		// Languages may share an address
 		return [...new Map(paths.map((item) => [item.path, item])).values()];
 	},

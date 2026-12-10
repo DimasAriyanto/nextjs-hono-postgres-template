@@ -6,8 +6,6 @@ export const MENU_PERMISSIONS = [
 	{ key: 'menu.user.manage', menu: 'User', action: 'manage' },
 	{ key: 'menu.role.view', menu: 'Role', action: 'view' },
 	{ key: 'menu.role.manage', menu: 'Role', action: 'manage' },
-	{ key: 'menu.article.view', menu: 'Article', action: 'view' },
-	{ key: 'menu.article.manage', menu: 'Article', action: 'manage' },
 	{ key: 'menu.gallery.view', menu: 'Gallery', action: 'view' },
 	{ key: 'menu.gallery.manage', menu: 'Gallery', action: 'manage' },
 	{ key: 'menu.faq.view', menu: 'Faq', action: 'view' },

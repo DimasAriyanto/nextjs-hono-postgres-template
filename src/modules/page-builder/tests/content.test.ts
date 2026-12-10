@@ -26,6 +26,7 @@ const publish = async (entry: { id: string; revision: number }) => {
 };
 const publicTitles = async (query = '') =>
 	(await call('GET', `/posts/public?locale=id${query}`)).data.posts.map((item: { title: string }) => item.title);
+const sitemapPaths = async () => (await ok('GET', '/site/public/sitemap')).map((item: { path: string }) => item.path);
 const picture = { url: '/uploads/media/a.jpg', name: 'Foto', caption: '', mime_type: 'image/jpeg', size: 10 };
 
 test('a post is listed only once published, and not before its date', async () => {
@@ -36,6 +37,8 @@ test('a post is listed only once published, and not before its date', async () =
 
 	await publish(first);
 	assert.deepEqual(await publicTitles(), ['Kabar Pertama']);
+	assert.ok((await sitemapPaths()).includes('/posts'));
+	assert.ok((await call('GET', `/posts/public/slug/${first.slug}?locale=id`)).data.updated_at);
 
 	const later = await post('Kabar Besok', news.id, { published_at: new Date(Date.now() + 86_400_000).toISOString() });
 	await publish(later);

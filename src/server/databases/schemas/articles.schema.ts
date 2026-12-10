@@ -4,6 +4,7 @@ import * as t from 'drizzle-orm/pg-core';
 import { UsersTable } from './users.schema';
 import { ArticleCategoriesTable } from './article-categories.schema';
 
+// No feature reads this any more: kept so the old data stays until the table is dropped on purpose
 export const articleStatusEnum = pgEnum('article_status', ['draft', 'published']);
 
 export const ArticlesTable = pgTable('articles', {

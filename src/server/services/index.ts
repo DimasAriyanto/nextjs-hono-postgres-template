@@ -4,8 +4,6 @@ export * from './permission.service';
 export * from './auth.service';
 export * from './email.service';
 export * from './notification.service';
-export * from './article.service';
-export * from './article-category.service';
 export * from './gallery.service';
 export * from './setting.service';
 export * from './currency.service';

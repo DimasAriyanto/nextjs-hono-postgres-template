@@ -137,7 +137,6 @@ function UserMenu({ name, avatarUrl, onLogout }: { name: string; avatarUrl?: str
 // ── Nav ────────────────────────────────────────────────────────────────────────
 
 const NAV_ITEMS = [
-	{ href: '/articles', labelKey: 'articles' },
 	{ href: '/#gallery', labelKey: 'gallery' },
 ] as const;
 
@@ -208,7 +207,10 @@ export const AppHeader = ({ settings, site }: AppHeaderProps) => {
 	const layout = site?.layout ?? 'actions';
 	const links: TSiteLink[] = site?.main.length
 		? site.main
-		: NAV_ITEMS.map((item) => ({ id: item.href, title: t(item.labelKey), description: '', href: item.href, newTab: false, mega: false, children: [] }));
+		: [
+			...(site?.defaultLinks ?? []),
+			...NAV_ITEMS.map((item) => ({ id: item.href, title: t(item.labelKey), description: '', href: item.href, newTab: false, mega: false, children: [] })),
+		];
 	const secondary = layout === 'stacked' ? (site?.secondary ?? []) : [];
 
 	const account = user ? (

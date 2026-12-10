@@ -1,6 +1,5 @@
 {
 	"nav": {
-		"articles": "Articles",
 		"gallery": "Gallery",
 		"login": "Login",
 		"register": "Register",
@@ -49,18 +48,6 @@
 			"saturday": "Saturday",
 			"sunday": "Sunday"
 		}
-	},
-	"articles": {
-		"title": "Articles",
-		"description": "The latest news and insights from us.",
-		"empty": "No articles yet.",
-		"previous": "Previous",
-		"next": "Next",
-		"page": "Page {page} of {totalPages}",
-		"backToArticles": "Back to Articles",
-		"relatedArticles": "Related Articles",
-		"latestArticles": "Latest Articles",
-		"viewAll": "View All"
 	},
 	"legal": {
 		"noContent": "Content has not been added yet.",
