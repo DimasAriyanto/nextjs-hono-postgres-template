@@ -207,8 +207,7 @@ export const AppHeader = ({ settings, site }: AppHeaderProps) => {
 	// With the links beside the name there is less room, so the phone menu stays longer
 	const wide = !tiered;
 	const middle = layout === 'actions';
-	// Without a menu set up, the links the installed module offers
-	const links: TSiteLink[] = site?.main.length ? site.main : (site?.defaultLinks ?? []);
+	const links: TSiteLink[] = site?.main ?? [];
 	const secondary = layout === 'stacked' ? (site?.secondary ?? []) : [];
 
 	const account = user ? (
