@@ -195,18 +195,32 @@ const seedContent = async () => {
 	return '2 categories, 3 posts, 1 album and 1 download collection';
 };
 
-const seedMenus = async () => {
-	const locale = DEFAULT_CONTENT_LOCALE;
-	const link = (title: string, url: string) => ({
-		id: nextId(), title, description: '', link_type: 'custom' as const, target_id: null, url, new_tab: false, submenu: 'dropdown' as const, visible: true, children: [],
-	});
-	const header = await menuService.create({ title: 'Menu utama', locale, placement: 'header-main', description: '', is_active: true });
-	await menuService.saveItems(header.id, {
-		revision: header.revision,
-		items: [link('Beranda', '/'), link('Berita', '/posts'), link('Galeri', '/galleries'), link('Unduhan', '/downloads'), link('Kontak', '/contact')],
-	});
+const HEADER_MENU = {
+	id: { title: 'Menu utama', items: ['Beranda', 'Berita', 'Galeri', 'Unduhan', 'Kontak'] },
+	en: { title: 'Main menu', items: ['Home', 'News', 'Gallery', 'Downloads', 'Contact'] },
+};
+const HEADER_URLS = ['/', '/posts', '/galleries', '/downloads', '/contact'];
 
-	return '1 header menu';
+/** The header has no links of its own, so a site without these shows none */
+const seedMenus = async () => {
+	const existing = await menuRepository.findAll();
+	let created = 0;
+
+	for (const locale of CONTENT_LOCALES) {
+		if (existing.some((group) => group.placement === 'header-main' && group.locale === locale)) continue;
+
+		const { title, items } = HEADER_MENU[locale];
+		const header = await menuService.create({ title, locale, placement: 'header-main', description: '', is_active: true });
+		await menuService.saveItems(header.id, {
+			revision: header.revision,
+			items: items.map((label, index) => ({
+				id: nextId(), title: label, description: '', link_type: 'custom' as const, target_id: null, url: HEADER_URLS[index], new_tab: false, submenu: 'dropdown' as const, visible: true, children: [],
+			})),
+		});
+		created++;
+	}
+
+	return created ? `${created} header menus` : null;
 };
 
 /** Checked one by one, since the footer and sign-in screens link to each of them */
@@ -237,9 +251,7 @@ const seed: TModuleSeed = async () => {
 	const results: string[] = [];
 	if ((await pageRepository.count({ type: 'page' })) === 0) results.push(await seedPages());
 	if ((await categoryRepository.findAll({})).length === 0) results.push(await seedContent());
-	if ((await menuRepository.findAll()).length === 0) results.push(await seedMenus());
-	const legal = await seedLegalPages();
-	if (legal) results.push(legal);
+	for (const result of [await seedMenus(), await seedLegalPages()]) if (result) results.push(result);
 
 	return results.join('; ') || 'skipped, already has data';
 };

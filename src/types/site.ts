@@ -28,10 +28,7 @@ export type TSiteHeader = {
 	/** `classic` logo left and links right, `stacked` with a bar above, `centered` links on their own row, `actions` links left, logo centered, buttons right */
 	layout: 'classic' | 'stacked' | 'centered' | 'actions';
 	sticky: boolean;
-	/** Empty shows `defaultLinks` */
 	main: TSiteLink[];
-	/** The links of the module itself, for a site without a menu set up */
-	defaultLinks?: TSiteLink[];
 	/** Shown in the bar of the `stacked` layout */
 	secondary: TSiteLink[];
 	buttons: TSiteButton[];
