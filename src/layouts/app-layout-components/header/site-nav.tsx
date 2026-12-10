@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronDown } from 'lucide-react';
+import { Icon, type IconName } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/libs/utils';
@@ -107,11 +108,17 @@ export function SiteNavList({ items, onNavigate, depth = 0 }: { items: TSiteLink
 }
 
 export function SiteButtons({ buttons, className, onNavigate }: { buttons: TSiteButton[]; className?: string; onNavigate?: () => void }) {
-	return buttons.map((button) => (
-		<Button key={button.id} variant={button.variant} size={button.size} asChild className={className}>
-			<a href={button.url} {...target(button)} onClick={onNavigate}>
-				{button.label}
-			</a>
-		</Button>
-	));
+	return buttons.map((button) => {
+		const iconOnly = button.size.startsWith('icon');
+		const icon = button.icon || (iconOnly ? 'MousePointerClick' : '');
+
+		return (
+			<Button key={button.id} variant={button.variant} size={button.size} asChild className={className}>
+				<a href={button.url} {...target(button)} onClick={onNavigate} {...(iconOnly && { 'aria-label': button.label, title: button.label })}>
+					{icon && <Icon name={icon as IconName} />}
+					{!iconOnly && button.label}
+				</a>
+			</Button>
+		);
+	});
 }

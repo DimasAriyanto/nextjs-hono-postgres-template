@@ -1,228 +1,281 @@
 'use client';
 
-import { useState } from 'react';
-import { Loader2, Plus, Trash2 } from 'lucide-react';
+import { useId, useState } from 'react';
+import { Loader2, RotateCcw, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/page-header';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AppearanceForm } from '@/features/setting/components/website';
+import { Switch } from '@/components/ui/switch';
+import { useCanManageSettings } from '@/features/setting/components/website';
+import { useSettings, useUpdateSettings } from '@/features/setting/hooks/use-setting';
 import { toastMutationError } from '@/libs/toast';
 import { cn } from '@/libs/utils';
-import {
-	BUTTON_SIZES,
-	BUTTON_VARIANTS,
-	FOOTER_LAYOUTS,
-	HEADER_BUTTON_LIMIT,
-	HEADER_LAYOUTS,
-	themeSchema,
-	type TTheme,
-} from '@/modules/page-builder/site-contracts';
+import { FOOTER_LAYOUTS, HEADER_LAYOUTS, themeSchema, type TTheme } from '@/modules/page-builder/site-contracts';
 import * as siteApi from '@/modules/page-builder/ui/apis/site.api';
 import { useCan, useContentMutation } from '@/modules/page-builder/ui/hooks/use-content';
 import { useTheme } from '@/modules/page-builder/ui/hooks/use-site';
-import { SettingsCard, SwitchRow } from './settings-card';
+import { ColorFields, isColor, type TThemeColors } from './theme/color-fields';
+import { HeaderButtons } from './theme/header-buttons';
+import { FooterSchematic, HeaderSchematic } from './theme/schematics';
 
 const HEADER_INFO: Record<TTheme['headerLayout'], [string, string]> = {
-	classic: ['Classic', 'Name on the left, navigation on the right.'],
+	classic: ['Classic', 'Name on the left with the navigation on the right.'],
 	stacked: ['Stacked', 'An information bar above the name and navigation.'],
-	centered: ['Centered', 'Name in the middle, navigation on its own row.'],
-	actions: ['With actions', 'Name, navigation and actions in one row.'],
+	centered: ['Centered', 'Name and tagline, with the navigation centered on its own row.'],
+	actions: ['With actions', 'Navigation, name in the middle and actions in one row.'],
 };
 const FOOTER_INFO: Record<TTheme['footerLayout'], [string, string]> = {
 	columns: ['Classic', 'Identity and links in several columns.'],
-	compact: ['Compact', 'Identity and links on single rows.'],
+	compact: ['Compact', 'A short arrangement of identity and links.'],
 	centered: ['Centered', 'Everything centered under the name.'],
 };
-const COLORS: { key: keyof TTheme['colors']; label: string; hint: string }[] = [
-	{ key: 'accent', label: 'Accent', hint: 'Hover surfaces' },
-	{ key: 'background', label: 'Background', hint: 'Page background, light mode' },
-	{ key: 'foreground', label: 'Text', hint: 'Body text, light mode' },
-	{ key: 'muted', label: 'Muted', hint: 'Quiet surfaces, light mode' },
-];
 
-function LayoutChoice<T extends string>({ name, values, info, value, onChange, disabled }: { name: string; values: readonly T[]; info: Record<T, [string, string]>; value: T; onChange: (value: T) => void; disabled: boolean }) {
+function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+	const id = useId();
+
 	return (
-		<div role="radiogroup" aria-label={name} className="grid gap-2 sm:grid-cols-2">
-			{values.map((option) => (
-				<button
-					key={option}
-					type="button"
-					role="radio"
-					aria-checked={value === option}
-					disabled={disabled}
-					onClick={() => onChange(option)}
-					className={cn('rounded-md border p-3 text-left', value === option && 'border-primary ring-primary ring-1')}
-				>
-					<span className="block text-sm font-medium">{info[option][0]}</span>
-					<span className="text-muted-foreground block text-xs">{info[option][1]}</span>
-				</button>
-			))}
+		<section aria-labelledby={id} className="grid gap-5 border-t pt-4 first:border-t-0 first:pt-0">
+			<div className="grid gap-1">
+				<h2 id={id} className="text-base font-semibold">{title}</h2>
+				<p className="text-muted-foreground text-sm">{description}</p>
+			</div>
+			{children}
+		</section>
+	);
+}
+
+function LayoutChoice<T extends string>({ legend, values, info, value, onChange, disabled, preview }: { legend: string; values: readonly T[]; info: Record<T, [string, string]>; value: T; onChange: (value: T) => void; disabled: boolean; preview: (value: T) => React.ReactNode }) {
+	const id = useId();
+
+	return (
+		<div className="grid gap-3">
+			<p id={id} className="text-sm font-medium">{legend}</p>
+			<RadioGroup aria-labelledby={id} value={value} onValueChange={(next) => onChange(next as T)} disabled={disabled} className="grid gap-3 md:grid-cols-2">
+				{values.map((option) => (
+					<label key={option} className={cn('flex h-full flex-col gap-3 rounded-lg border p-3', !disabled && 'cursor-pointer', value === option && 'border-primary bg-primary/5')}>
+						{preview(option)}
+						<span className="flex items-start gap-3">
+							<span className="flex-1">
+								<span className="block text-sm font-medium">{info[option][0]}</span>
+								<span className="text-muted-foreground block text-xs">{info[option][1]}</span>
+							</span>
+							<RadioGroupItem value={option} aria-label={info[option][0]} />
+						</span>
+					</label>
+				))}
+			</RadioGroup>
 		</div>
 	);
 }
 
-function ThemeForm({ initial }: { initial: TTheme }) {
-	const canManage = useCan('menu.appearance.manage');
-	const [saved, setSaved] = useState(initial);
-	const [theme, setTheme] = useState(initial);
-	const save = useContentMutation('site', (data: TTheme) => siteApi.saveTheme(data));
-	const dirty = JSON.stringify(theme) !== JSON.stringify(saved);
-	const set = <K extends keyof TTheme>(key: K, value: TTheme[K]) => setTheme((prev) => ({ ...prev, [key]: value }));
-	const setButton = (index: number, change: Partial<TTheme['headerButtons'][number]>) =>
-		set('headerButtons', theme.headerButtons.map((button, i) => (i === index ? { ...button, ...change } : button)));
+function SwitchItem({ title, description, checked, onChange, disabled, children }: { title: string; description: string; checked: boolean; onChange: (checked: boolean) => void; disabled: boolean; children?: React.ReactNode }) {
+	const id = useId();
 
-	const submit = () => {
+	return (
+		<div className="grid gap-3 p-4">
+			<div className="flex items-center justify-between gap-4">
+				<div>
+					<Label htmlFor={id}>{title}</Label>
+					<p className="text-muted-foreground mt-1 text-sm">{description}</p>
+				</div>
+				<Switch id={id} checked={checked} onCheckedChange={onChange} disabled={disabled} />
+			</div>
+			{children}
+		</div>
+	);
+}
+
+function ThemeForm({ initial, initialPrimary }: { initial: TTheme; initialPrimary: string }) {
+	const canManage = useCan('menu.appearance.manage');
+	// The primary color is an application setting, with its own permission
+	const canManagePrimary = useCanManageSettings();
+	const [saved, setSaved] = useState({ theme: initial, primary: initialPrimary });
+	const [theme, setTheme] = useState(initial);
+	const [primary, setPrimary] = useState(initialPrimary);
+	const saveTheme = useContentMutation('site', (data: TTheme) => siteApi.saveTheme(data));
+	const savePrimary = useUpdateSettings();
+	const themeDirty = JSON.stringify(theme) !== JSON.stringify(saved.theme);
+	const primaryDirty = primary !== saved.primary;
+	const dirty = themeDirty || primaryDirty;
+	const saving = saveTheme.isPending || savePrimary.isPending;
+	const colors: TThemeColors = { primary, ...theme.colors };
+	const set = <K extends keyof TTheme>(key: K, value: TTheme[K]) => setTheme((prev) => ({ ...prev, [key]: value }));
+	const setColor = (key: keyof TThemeColors, value: string) => {
+		if (key === 'primary') return setPrimary(value);
+		setTheme((prev) => ({ ...prev, colors: { ...prev.colors, [key]: value } }));
+	};
+
+	const submit = async () => {
 		const parsed = themeSchema.safeParse(theme);
 		if (!parsed.success) return toast.error(parsed.error.issues[0].message);
 
-		save.mutate(parsed.data, {
-			onSuccess: ({ data }) => {
-				setSaved(data);
+		try {
+			if (primaryDirty) {
+				await savePrimary.mutateAsync({ primary_color: primary });
+				setSaved((prev) => ({ ...prev, primary }));
+			}
+			if (themeDirty) {
+				const { data } = await saveTheme.mutateAsync(parsed.data);
+				setSaved((prev) => ({ ...prev, theme: data }));
 				setTheme(data);
-				toast.success('Theme saved');
-			},
-			onError: toastMutationError,
-		});
+			}
+			toast.success('Theme saved');
+		} catch (error) {
+			toastMutationError(error);
+		}
 	};
 
 	return (
-		<div className="grid gap-4">
-			<div className="grid items-start gap-4 xl:grid-cols-2">
-				<SettingsCard title="Header">
-					<LayoutChoice name="Header layout" values={HEADER_LAYOUTS} info={HEADER_INFO} value={theme.headerLayout} onChange={(value) => set('headerLayout', value)} disabled={!canManage} />
-					<SwitchRow id="stickyHeader" label="Stays visible while scrolling" checked={theme.stickyHeader} onChange={(value) => set('stickyHeader', value)} disabled={!canManage} />
-					<SwitchRow id="megaMenu" label="Allow mega menus" checked={theme.megaMenu} onChange={(value) => set('megaMenu', value)} disabled={!canManage} />
-				</SettingsCard>
-
-				<SettingsCard title="Footer">
-					<LayoutChoice name="Footer layout" values={FOOTER_LAYOUTS} info={FOOTER_INFO} value={theme.footerLayout} onChange={(value) => set('footerLayout', value)} disabled={!canManage} />
-					<SwitchRow id="showFooterMenu" label="Show the footer menu" checked={theme.showFooterMenu} onChange={(value) => set('showFooterMenu', value)} disabled={!canManage} />
-					<div className="grid gap-2">
-						<Label htmlFor="footerMenuColumns">Menu columns</Label>
-						<Select value={String(theme.footerMenuColumns)} onValueChange={(value) => set('footerMenuColumns', Number(value))} disabled={!canManage}>
-							<SelectTrigger id="footerMenuColumns">
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{[1, 2, 3, 4].map((count) => (
-									<SelectItem key={count} value={String(count)}>{count}</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-					<SwitchRow id="showFooterMap" label="Show a map (needs coordinates in Information)" checked={theme.showFooterMap} onChange={(value) => set('showFooterMap', value)} disabled={!canManage} />
-					<SwitchRow id="showSocialLinks" label="Show social media links" checked={theme.showSocialLinks} onChange={(value) => set('showSocialLinks', value)} disabled={!canManage} />
-					<SwitchRow id="showCopyright" label="Show the copyright line" checked={theme.showCopyright} onChange={(value) => set('showCopyright', value)} disabled={!canManage} />
-					<div className="grid gap-2">
-						<Label htmlFor="copyrightText">Copyright text</Label>
-						<Input id="copyrightText" placeholder="Left blank: © year, website name" value={theme.copyrightText} onChange={(e) => set('copyrightText', e.target.value)} disabled={!canManage} />
-					</div>
-				</SettingsCard>
-
-				<SettingsCard title="Header buttons" description={`Up to ${HEADER_BUTTON_LIMIT} buttons next to the navigation.`}>
-					{theme.headerButtons.map((button, index) => (
-						<div key={button.id} className="grid gap-2 rounded-md border p-3 sm:grid-cols-2">
-							<Input aria-label={`Label of button ${index + 1}`} placeholder="Label" value={button.label} onChange={(e) => setButton(index, { label: e.target.value })} disabled={!canManage} />
-							<Input aria-label={`Address of button ${index + 1}`} placeholder="/contact or https://…" value={button.url} onChange={(e) => setButton(index, { url: e.target.value })} disabled={!canManage} />
-							<Select value={button.variant} onValueChange={(variant) => setButton(index, { variant: variant as typeof button.variant })} disabled={!canManage}>
-								<SelectTrigger aria-label={`Style of button ${index + 1}`} className="capitalize">
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									{BUTTON_VARIANTS.map((variant) => (
-										<SelectItem key={variant} value={variant} className="capitalize">{variant}</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-							<Select value={button.size} onValueChange={(size) => setButton(index, { size: size as typeof button.size })} disabled={!canManage}>
-								<SelectTrigger aria-label={`Size of button ${index + 1}`}>
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									{BUTTON_SIZES.map((size) => (
-										<SelectItem key={size} value={size}>{size === 'sm' ? 'Small' : size === 'lg' ? 'Large' : 'Normal'}</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-							<SwitchRow id={`newTab-${button.id}`} label="New tab" checked={button.newTab} onChange={(newTab) => setButton(index, { newTab })} disabled={!canManage} />
-							{canManage && (
-								<Button type="button" variant="ghost" size="sm" className="justify-self-end text-red-500" onClick={() => set('headerButtons', theme.headerButtons.filter((_, i) => i !== index))}>
-									<Trash2 className="mr-1.5 size-4" />
-									Remove
-								</Button>
-							)}
-						</div>
-					))}
-					{canManage && theme.headerButtons.length < HEADER_BUTTON_LIMIT && (
+		<>
+			<div className="flex flex-wrap items-start justify-between gap-3">
+				<PageHeader
+					breadcrumbs={[{ label: 'Dashboard', href: '/gundala-admin/d' }, { label: 'Website' }, { label: 'Theme' }]}
+					title="Theme"
+					description="Colors and layout of your public website."
+				/>
+				{(canManage || canManagePrimary) && (
+					<div className="flex gap-2">
 						<Button
 							type="button"
 							variant="outline"
-							size="sm"
-							onClick={() =>
-								set('headerButtons', [
-									...theme.headerButtons,
-									{ id: Math.random().toString(36).slice(2, 10), label: '', url: '', newTab: false, variant: 'default', size: 'sm' },
-								])
-							}
+							disabled={!dirty || saving}
+							onClick={() => {
+								setTheme(saved.theme);
+								setPrimary(saved.primary);
+							}}
 						>
-							<Plus className="mr-1.5 size-4" />
-							Add button
+							<RotateCcw />
+							Reset
 						</Button>
-					)}
-				</SettingsCard>
-
-				<SettingsCard title="Colors" description="Only the public website changes. Leave a color blank to keep the default. The primary color is set above.">
-					{COLORS.map(({ key, label, hint }) => (
-						<div key={key} className="flex items-center gap-3">
-							<input
-								type="color"
-								aria-label={`Pick ${label.toLowerCase()} color`}
-								value={theme.colors[key] || '#888888'}
-								onChange={(e) => set('colors', { ...theme.colors, [key]: e.target.value })}
-								disabled={!canManage}
-								className="size-9 shrink-0 cursor-pointer rounded-md border bg-transparent p-1"
-							/>
-							<div className="min-w-0 flex-1">
-								<Label htmlFor={`color-${key}`}>{label}</Label>
-								<p className="text-muted-foreground text-xs">{hint}</p>
-							</div>
-							<Input id={`color-${key}`} className="w-28" placeholder="Default" value={theme.colors[key]} onChange={(e) => set('colors', { ...theme.colors, [key]: e.target.value })} disabled={!canManage} />
-						</div>
-					))}
-				</SettingsCard>
+						<Button type="button" disabled={!dirty || saving || !Object.values(colors).every(isColor)} onClick={submit}>
+							{saving ? <Loader2 className="animate-spin" /> : <Save />}
+							Save changes
+						</Button>
+					</div>
+				)}
 			</div>
+			<Separator className="mb-6" />
 
-			{canManage && (
-				<div className="flex justify-end gap-2">
-					<Button variant="outline" size="sm" disabled={!dirty || save.isPending} onClick={() => setTheme(saved)}>Reset</Button>
-					<Button size="sm" disabled={!dirty || save.isPending} onClick={submit}>
-						{save.isPending && <Loader2 className="mr-1.5 size-4 animate-spin" />}
-						Save theme
-					</Button>
+			<div className="grid min-w-0 gap-8 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+				<div className="grid min-w-0 gap-8">
+					<Section title="Colors" description="Leave a color blank to keep the default. Primary is also the color of the admin; the other four change the light mode of the public website.">
+						<ColorFields value={colors} onChange={setColor} disabled={(key) => saving || !(key === 'primary' ? canManagePrimary : canManage)} />
+						{!canManagePrimary && <p className="text-muted-foreground text-xs">Changing the primary color needs access to Settings.</p>}
+					</Section>
+
+					<Section title="Header" description="The arrangement of the header and how the navigation behaves.">
+						<LayoutChoice
+							legend="Header layout"
+							values={HEADER_LAYOUTS}
+							info={HEADER_INFO}
+							value={theme.headerLayout}
+							onChange={(value) => set('headerLayout', value)}
+							disabled={!canManage}
+							preview={(value) => <HeaderSchematic layout={value} actions={theme.headerButtons.length} />}
+						/>
+						<div className="divide-y rounded-lg border">
+							<SwitchItem title="Mega menu" description="Show nested navigation in a wider panel." checked={theme.megaMenu} onChange={(value) => set('megaMenu', value)} disabled={!canManage} />
+							<SwitchItem title="Sticky header" description="Keep the header at the top while the page scrolls." checked={theme.stickyHeader} onChange={(value) => set('stickyHeader', value)} disabled={!canManage} />
+						</div>
+						<HeaderButtons value={theme.headerButtons} onChange={(value) => set('headerButtons', value)} disabled={!canManage} />
+					</Section>
+
+					<Section title="Footer" description="The arrangement of the footer of the public website.">
+						<LayoutChoice
+							legend="Footer layout"
+							values={FOOTER_LAYOUTS}
+							info={FOOTER_INFO}
+							value={theme.footerLayout}
+							onChange={(value) => set('footerLayout', value)}
+							disabled={!canManage}
+							preview={(value) => <FooterSchematic layout={value} options={theme} />}
+						/>
+
+						{theme.showFooterMenu && (
+							<div className="grid gap-2">
+								<p className="text-sm font-medium">Menu columns</p>
+								<p className="text-muted-foreground text-sm">Spreads the footer menu over up to four columns.</p>
+								<div className="grid grid-cols-4 overflow-hidden rounded-md border">
+									{[1, 2, 3, 4].map((count) => (
+										<button
+											key={count}
+											type="button"
+											aria-pressed={theme.footerMenuColumns === count}
+											aria-label={`${count} menu columns`}
+											disabled={!canManage}
+											onClick={() => set('footerMenuColumns', count)}
+											className={cn('h-9 border-l text-sm first:border-l-0', theme.footerMenuColumns === count ? 'bg-accent font-semibold' : 'hover:bg-accent/50')}
+										>
+											{count}
+										</button>
+									))}
+								</div>
+							</div>
+						)}
+
+						<div className="divide-y rounded-lg border">
+							<SwitchItem title="Footer menu" description="Show the footer menu on the public website." checked={theme.showFooterMenu} onChange={(value) => set('showFooterMenu', value)} disabled={!canManage} />
+							<SwitchItem title="Location map" description="A map from the latitude and longitude in Information." checked={theme.showFooterMap} onChange={(value) => set('showFooterMap', value)} disabled={!canManage} />
+							<SwitchItem title="Social media" description="Icons of the social accounts in Information." checked={theme.showSocialLinks} onChange={(value) => set('showSocialLinks', value)} disabled={!canManage} />
+							<SwitchItem title="Copyright" description="A copyright line at the very bottom of the footer." checked={theme.showCopyright} onChange={(value) => set('showCopyright', value)} disabled={!canManage}>
+								{theme.showCopyright && (
+									<div className="flex items-center gap-2">
+										<span className="text-muted-foreground text-sm" aria-hidden="true">©</span>
+										<Input aria-label="Copyright text" maxLength={200} placeholder="Left blank: year, website name. All rights reserved." value={theme.copyrightText} onChange={(e) => set('copyrightText', e.target.value)} disabled={!canManage} />
+									</div>
+								)}
+							</SwitchItem>
+						</div>
+					</Section>
 				</div>
-			)}
-		</div>
+
+				<aside className="grid content-start gap-3 xl:sticky xl:top-20">
+					<div className="grid gap-1">
+						<h2 className="text-base font-semibold">Structure preview</h2>
+						<p className="text-muted-foreground text-sm">Header, content area and footer.</p>
+					</div>
+					<div className="bg-muted/30 rounded-md border p-3">
+						<div className="bg-background overflow-hidden rounded-sm border shadow-xs">
+							<HeaderSchematic layout={theme.headerLayout} actions={theme.headerButtons.length} className="rounded-none border-0 border-b" />
+							<div aria-hidden="true" className="grid min-h-56 content-start gap-5 p-5">
+								<div className="grid gap-2">
+									<span className="bg-foreground/70 h-3 w-2/5 rounded-full" />
+									<span className="bg-foreground/25 h-2 w-4/5 rounded-full" />
+									<span className="bg-foreground/20 h-2 w-3/5 rounded-full" />
+								</div>
+								<div className="grid grid-cols-2 gap-3">
+									<span className="bg-muted h-16 rounded-sm border" />
+									<span className="bg-muted h-16 rounded-sm border" />
+								</div>
+								<span className="bg-muted h-12 rounded-sm border" />
+							</div>
+							<FooterSchematic layout={theme.footerLayout} options={theme} className="rounded-none border-0 border-t" />
+						</div>
+					</div>
+					<div className="flex flex-wrap gap-2">
+						<Badge variant="outline">{HEADER_INFO[theme.headerLayout][0]} header</Badge>
+						<Badge variant="secondary">{theme.megaMenu ? 'Mega menu' : 'Plain menu'}</Badge>
+						<Badge variant="secondary">{theme.stickyHeader ? 'Sticky header' : 'Static header'}</Badge>
+						<Badge variant="secondary">{theme.footerMenuColumns} footer columns</Badge>
+					</div>
+				</aside>
+			</div>
+		</>
 	);
 }
 
 export function ThemeSettings() {
-	const { data, isError } = useTheme();
+	const theme = useTheme();
+	const settings = useSettings();
 
-	return (
-		<>
-			<PageHeader
-				breadcrumbs={[{ label: 'Dashboard', href: '/gundala-admin/d' }, { label: 'Website' }, { label: 'Theme' }]}
-				title="Theme"
-				description="Layout of the header and footer, and the colors of your website."
-			/>
-			<div className="mb-4">
-				<AppearanceForm />
-			</div>
-			{data ? <ThemeForm initial={data.data} /> : isError ? <p className="text-muted-foreground text-sm">The theme could not be loaded.</p> : <Skeleton className="h-96 w-full" />}
-		</>
-	);
+	if (theme.data && settings.data) return <ThemeForm initial={theme.data.data} initialPrimary={settings.data.data.primary_color ?? ''} />;
+	if (theme.isError || settings.isError) return <p className="text-muted-foreground text-sm">The theme could not be loaded.</p>;
+
+	return <Skeleton className="h-96 w-full" />;
 }

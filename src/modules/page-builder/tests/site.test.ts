@@ -21,7 +21,7 @@ const publishedPage = async (title: string) => {
 
 test('without any setup the site keeps its own header and footer', async () => {
 	const site = await chrome();
-	assert.deepEqual([site.header.main, site.header.layout, site.footer.layout], [[], 'actions', 'columns']);
+	assert.deepEqual([site.header.main, site.header.layout, site.footer.layout], [[], 'classic', 'columns']);
 	assert.deepEqual(site.metadata, {});
 });
 
@@ -112,13 +112,15 @@ test('theme and information shape the public site', async () => {
 		headerLayout: 'stacked',
 		showFooterMap: true,
 		colors: { ...DEFAULT_THEME.colors, accent: '#ff0000' },
+		// Saved without an icon, as themes from before icons were
 		headerButtons: [{ id: 'b1', label: 'Daftar', url: '/register', newTab: false, variant: 'default', size: 'sm' }],
 	});
 	await ok('PUT', '/site/information', { ...DEFAULT_INFORMATION, city: 'Depok', latitude: '-6.4', longitude: '106.8', tagline: 'Selalu ada' });
 
 	const site = await chrome();
 	assert.deepEqual([site.header.layout, site.header.buttons.length, site.colors.accent], ['stacked', 1, '#ff0000']);
-	assert.deepEqual([site.footer.address, site.footer.tagline], ['Depok', 'Selalu ada']);
+	assert.deepEqual([site.footer.address, site.footer.tagline, site.header.tagline], ['Depok', 'Selalu ada', 'Selalu ada']);
+	assert.equal(site.header.buttons[0].icon, '');
 	assert.match(site.footer.mapUrl, /q=-6\.4,106\.8/);
 
 	// Colors end up in a style tag, so nothing but a color is accepted
