@@ -3,6 +3,7 @@
 export * from '../appointment/server/schema';
 export * from '../customer/server/schema';
 export * from '../invoice/server/schema';
+export * from '../page-builder/server/schema';
 export * from '../payment/server/schema';
 export * from '../product/server/schema';
 export * from '../rental/server/schema';

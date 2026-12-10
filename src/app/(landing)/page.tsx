@@ -1,48 +1,26 @@
 import type { Metadata } from 'next';
-import { getLocale } from 'next-intl/server';
-import { HomeWrapper } from '@/features/home';
-import { getSettings } from '@/features/setting/apis/setting.api';
-import { getPublicFaqs } from '@/features/faq/apis/faq.api';
-import { toJsonLdScript } from '@/libs/seo';
-import type { TContentLocale, TFaq } from '@/contracts';
+import { redirect } from 'next/navigation';
+import { getAccount } from '@/libs/auth-account';
+import { MODULE_HOME } from '@/modules/_generated/home';
 
-export const metadata: Metadata = {
-	alternates: { canonical: '/' },
-};
-
-// Fetches from the app's own API, which isn't reachable during `next build` —
-// force this to render at request time instead of being prerendered at build time.
+// Depends on what is published right now, so it cannot be prerendered
 export const dynamic = 'force-dynamic';
 
-/** `FAQPage` JSON-LD so Google can render each question directly in search results. */
-function buildFaqJsonLd(faqs: TFaq[]) {
-	return {
-		'@context': 'https://schema.org',
-		'@type': 'FAQPage',
-		mainEntity: faqs.map((faq) => ({
-			'@type': 'Question',
-			name: faq.question,
-			acceptedAnswer: { '@type': 'Answer', text: faq.answer },
-		})),
-	};
+export async function generateMetadata(): Promise<Metadata> {
+	return (await MODULE_HOME?.())?.metadata ?? {};
 }
 
+/** Shows the home page a module provides. A fresh project has none yet and opens the admin */
 export default async function Page() {
-	const locale = await getLocale();
-	const [{ data }, { data: faqs }] = await Promise.all([
-		getSettings(locale as TContentLocale),
-		getPublicFaqs(locale as TContentLocale),
-	]);
+	const home = await MODULE_HOME?.();
+	if (home) return home.content;
 
-	return (
-		<>
-			{faqs.length > 0 && (
-				<script
-					type="application/ld+json"
-					dangerouslySetInnerHTML={{ __html: toJsonLdScript(buildFaqJsonLd(faqs)) }}
-				/>
-			)}
-			<HomeWrapper settings={data} />
-		</>
-	);
+	const account = await getAccount();
+
+	// The admin area sends users without access back here, so redirecting them would loop
+	if (account.status === 200 && account.role !== 'admin' && account.permissions.length === 0) {
+		return <div className="container mx-auto px-4 py-24 text-center text-muted-foreground">There is no home page yet.</div>;
+	}
+
+	redirect('/gundala-admin/d');
 }

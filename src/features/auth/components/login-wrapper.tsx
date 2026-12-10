@@ -111,9 +111,9 @@ export const LoginWrapper = () => {
 							<Field>
 								<div className="flex items-center">
 									<FieldLabel htmlFor="password">{tLogin('password')}</FieldLabel>
-									<a href="/forgot-password" className="ml-auto text-sm underline-offset-2 hover:underline">
+									<Link href="/forgot-password" className="ml-auto text-sm underline-offset-2 hover:underline">
 										{tLogin('forgotPassword')}
-									</a>
+									</Link>
 								</div>
 								<div className="relative">
 									<Input id="password" type={showPassword ? 'text' : 'password'} className="pr-10" {...register('password')} />
@@ -146,9 +146,9 @@ export const LoginWrapper = () => {
 
 							<FieldDescription className="text-center">
 								{tLogin('noAccount')}{' '}
-								<a href="/register" className="underline underline-offset-4">
+								<Link href="/register" className="underline underline-offset-4">
 									{tLogin('signUp')}
-								</a>
+								</Link>
 							</FieldDescription>
 						</FieldGroup>
 					</form>
@@ -163,8 +163,8 @@ export const LoginWrapper = () => {
 			</Card>
 			<FieldDescription className="px-6 text-center">
 				{t.rich('termsAgreement', {
-					terms: (chunks) => <a href="/terms-of-service">{chunks}</a>,
-					privacy: (chunks) => <a href="/privacy-policy">{chunks}</a>,
+					terms: (chunks) => <Link href="/terms-of-service">{chunks}</Link>,
+					privacy: (chunks) => <Link href="/privacy-policy">{chunks}</Link>,
 				})}
 			</FieldDescription>
 		</div>

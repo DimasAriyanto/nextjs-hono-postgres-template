@@ -1,0 +1,138 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { parseAsInteger, useQueryState } from 'nuqs';
+import { Info, Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { DataTable } from '@/components/data-table';
+import { PageHeader } from '@/components/page-header';
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useAuthContext } from '@/contexts/auth-context';
+import { toastDeleteError, toastMutationError } from '@/libs/toast';
+import type { TPageSummary } from '@/modules/page-builder/contracts';
+import { useDeletePage, usePages, useUnpublishPage } from '@/modules/page-builder/ui/hooks/use-page';
+import { createPageColumns } from './page-columns';
+import { PageFormModal } from './page-form-modal';
+
+export function PageListWrapper() {
+	const router = useRouter();
+	const [showModal, setShowModal] = useState(false);
+	const [editing, setEditing] = useState<TPageSummary | null>(null);
+	const [deleteTarget, setDeleteTarget] = useState<TPageSummary | null>(null);
+	const [keywords] = useQueryState('keywords');
+	const [page] = useQueryState('page', parseAsInteger.withDefault(1));
+	const [limit] = useQueryState('limit', parseAsInteger.withDefault(10));
+
+	const { role, permissions } = useAuthContext();
+	const canManage = role === 'admin' || (permissions ?? []).includes('menu.page.manage');
+
+	const { data, isLoading, isError } = usePages({ page, limit, search: keywords ?? undefined });
+	const deleteMutation = useDeletePage();
+	const unpublishMutation = useUnpublishPage();
+
+	// Home pages sort first, so the first page of an unfiltered list tells whether there is one
+	const pages = data?.data ?? [];
+	const hasNoHome = !isLoading && !isError && !keywords && page === 1 && !pages.some((item) => item.is_home && item.status === 'published');
+
+	const openModal = (item: TPageSummary | null) => {
+		setEditing(item);
+		setShowModal(true);
+	};
+
+	const handleUnpublish = async (item: TPageSummary) => {
+		try {
+			await unpublishMutation.mutateAsync(item.id);
+			toast.success('Page unpublished');
+		} catch (error) {
+			toastMutationError(error);
+		}
+	};
+
+	const handleDeleteConfirm = async () => {
+		if (!deleteTarget) return;
+		try {
+			await deleteMutation.mutateAsync(deleteTarget.id);
+			toast.success('Page deleted');
+			setDeleteTarget(null);
+		} catch {
+			toastDeleteError('page');
+		}
+	};
+
+	const columns = createPageColumns({ onSettings: openModal, onUnpublish: handleUnpublish, onDelete: setDeleteTarget, canManage, page, limit });
+
+	const Actions = () => (
+		<Button onClick={() => openModal(null)} size="sm">
+			<Plus className="w-4 h-4 mr-2" />
+			Add Page
+		</Button>
+	);
+
+	return (
+		<>
+			<PageHeader
+				breadcrumbs={[
+					{ label: 'Dashboard', href: '/gundala-admin/d' },
+					{ label: 'Website' },
+					{ label: 'Pages' },
+				]}
+				title="Pages"
+				description="Build the pages of your public website."
+			/>
+
+			{hasNoHome && (
+				<Alert className="mb-4">
+					<Info />
+					<AlertDescription>
+						No home page is published, so visiting the site opens the admin area. Publish a page with &quot;Home page&quot; turned on.
+					</AlertDescription>
+				</Alert>
+			)}
+
+			<DataTable
+				columns={columns}
+				data={pages}
+				meta={{ limit, total: data?.meta?.pagination?.total ?? 0 }}
+				CreateComp={canManage ? Actions : undefined}
+				isError={isError}
+				isLoading={isLoading}
+			/>
+
+			<PageFormModal
+				isOpen={showModal}
+				onClose={() => setShowModal(false)}
+				page={editing}
+				onCreated={(created) => router.push(`/gundala-admin/d/page-builder/${created.id}`)}
+			/>
+
+			<AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Delete Page</AlertDialogTitle>
+						<AlertDialogDescription>
+							Delete &quot;{deleteTarget?.title}&quot; and its published versions? This action cannot be undone.
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+						<AlertDialogAction onClick={handleDeleteConfirm} disabled={deleteMutation.isPending} className="bg-red-600 hover:bg-red-700">
+							{deleteMutation.isPending ? 'Deleting...' : 'Delete'}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
+		</>
+	);
+}
