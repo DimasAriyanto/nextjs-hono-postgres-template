@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { Menu, X, User, LogOut, ChevronDown, LayoutDashboard } from 'lucide-react';
+import { Menu, X, User, LogOut, ChevronDown, LayoutDashboard, Mail, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -48,7 +48,7 @@ const AvatarTrigger = forwardRef<
 					{initials || <User className="size-3" />}
 				</AvatarFallback>
 			</Avatar>
-			<span className="hidden sm:block max-w-[120px] truncate">{name}</span>
+			<span className="hidden max-w-[120px] truncate xl:block">{name}</span>
 			<ChevronDown className="size-3.5 text-muted-foreground" />
 		</button>
 	);
@@ -136,13 +136,16 @@ function UserMenu({ name, avatarUrl, onLogout }: { name: string; avatarUrl?: str
 
 // ── Brand ──────────────────────────────────────────────────────────────────────
 
-function Brand({ appName, logoUrl, className }: { appName: string; logoUrl?: string | null; className?: string }) {
+function Brand({ appName, logoUrl, tagline }: { appName: string; logoUrl?: string | null; tagline?: string }) {
 	return (
-		<span className={`flex items-center gap-2 font-bold text-lg tracking-tight ${className ?? ''}`}>
+		<span className="flex items-center gap-2">
 			{logoUrl && (
-				<Image src={logoUrl} alt={appName} width={28} height={28} className="rounded object-contain" />
+				<Image src={logoUrl} alt={appName} width={tagline ? 40 : 28} height={tagline ? 40 : 28} className="rounded object-contain" />
 			)}
-			{appName}
+			<span className="grid">
+				<span className="font-bold text-lg leading-tight tracking-tight">{appName}</span>
+				{tagline && <span className="text-muted-foreground text-xs">{tagline}</span>}
+			</span>
 		</span>
 	);
 }
@@ -198,7 +201,12 @@ export const AppHeader = ({ settings, site }: AppHeaderProps) => {
 	const displayName = user?.email ?? '';
 	const avatarUrl = user?.avatar_url;
 
-	const layout = site?.layout ?? 'actions';
+	const layout = site?.layout ?? 'classic';
+	// `stacked` and `centered` give the links a row of their own below the name
+	const tiered = layout === 'stacked' || layout === 'centered';
+	// With the links beside the name there is less room, so the phone menu stays longer
+	const wide = !tiered;
+	const middle = layout === 'actions';
 	// Without a menu set up, the links the installed module offers
 	const links: TSiteLink[] = site?.main.length ? site.main : (site?.defaultLinks ?? []);
 	const secondary = layout === 'stacked' ? (site?.secondary ?? []) : [];
@@ -220,64 +228,87 @@ export const AppHeader = ({ settings, site }: AppHeaderProps) => {
 		</>
 	);
 
+	const brand = (
+		<Link href="/" className={cn('shrink-0 hover:opacity-80 transition-opacity', middle && 'lg:justify-self-center')}>
+			<Brand appName={appName} logoUrl={settings?.logo_url} tagline={tiered ? site?.tagline : undefined} />
+		</Link>
+	);
+	const actions = (
+		<div className={cn('hidden shrink-0 items-center gap-3', wide ? 'lg:flex' : 'md:flex', middle && 'lg:justify-self-end')}>
+			{site && <SiteButtons buttons={site.buttons} />}
+			{settings?.language_switcher_enabled !== false && <LanguageSwitcher />}
+			<ThemeToggle />
+			{account}
+		</div>
+	);
+
 	return (
-		<header className={cn('z-50 w-full', site?.sticky === false ? 'relative' : 'sticky top-0')}>
+		<>
+			{/* The information bar scrolls away; only the header itself stays */}
 			{layout === 'stacked' && (settings?.contact_phone || settings?.contact_email || secondary.length > 0) && (
 				<div className="bg-muted text-muted-foreground border-b border-border text-xs">
 					<div className="container mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 md:px-6">
 						<p className="flex flex-wrap gap-4">
-							{settings?.contact_phone && <a href={`tel:${settings.contact_phone}`}>{settings.contact_phone}</a>}
-							{settings?.contact_email && <a href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a>}
+							{settings?.contact_phone && (
+								<a href={`tel:${settings.contact_phone}`} className="flex items-center gap-1.5 font-medium">
+									<Phone className="size-3.5" />
+									{settings.contact_phone}
+								</a>
+							)}
+							{settings?.contact_email && (
+								<a href={`mailto:${settings.contact_email}`} className="flex items-center gap-1.5 font-medium">
+									<Mail className="size-3.5" />
+									{settings.contact_email}
+								</a>
+							)}
 						</p>
 						{secondary.length > 0 && <SiteNav items={secondary} className="hidden gap-4 text-xs md:flex" />}
 					</div>
 				</div>
 			)}
-			<div className="border-b border-border bg-background/80 backdrop-blur-md">
-				<div className={cn('container mx-auto px-4 md:px-6 flex items-center justify-between gap-4 h-16', layout === 'centered' && 'md:justify-end md:relative')}>
+			<header className={cn('z-50 w-full', site?.sticky === false ? 'relative' : 'sticky top-0')}>
+				<div className="border-b border-border bg-background/80 backdrop-blur-md">
+					<div
+						className={cn(
+							'container mx-auto flex min-h-16 items-center justify-between gap-4 px-4 md:px-6',
+							tiered && 'md:min-h-20',
+							middle && 'lg:grid lg:grid-cols-[1fr_auto_1fr]',
+						)}
+					>
+						{middle && <SiteNav items={links} className="hidden gap-x-5 gap-y-1 lg:flex" />}
+						{brand}
+						{layout === 'classic' && <SiteNav items={links} className="hidden min-w-0 flex-1 justify-end gap-x-5 gap-y-1 lg:flex" />}
+						{actions}
 
-					{/* Logo */}
-					<Link href="/" className={cn('hover:opacity-80 transition-opacity', layout === 'centered' && 'md:absolute md:left-1/2 md:-translate-x-1/2')}>
-						<Brand appName={appName} logoUrl={settings?.logo_url} />
-					</Link>
-
-					{/* Desktop nav */}
-					{(layout === 'actions' || layout === 'stacked') && <SiteNav items={links} className="hidden md:flex" />}
-
-					{/* Desktop right */}
-					<div className={cn('hidden md:flex items-center gap-3', layout === 'classic' && 'ml-auto')}>
-						{layout === 'classic' && <SiteNav items={links} className="mr-3" />}
-						{site && <SiteButtons buttons={site.buttons} />}
-						{settings?.language_switcher_enabled !== false && <LanguageSwitcher />}
-						<ThemeToggle />
-						{account}
+						{/* Mobile right */}
+						<div className={cn('flex items-center gap-1', wide ? 'lg:hidden' : 'md:hidden')}>
+							{settings?.language_switcher_enabled !== false && <LanguageSwitcher />}
+							<ThemeToggle />
+							<Button
+								variant="ghost"
+								size="icon"
+								aria-label="Menu"
+								onClick={() => setMobileOpen(!mobileOpen)}
+							>
+								{mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+							</Button>
+						</div>
 					</div>
-
-					{/* Mobile right */}
-					<div className="flex items-center gap-1 md:hidden">
-						{settings?.language_switcher_enabled !== false && <LanguageSwitcher />}
-						<ThemeToggle />
-						<Button
-							variant="ghost"
-							size="icon"
-							aria-label="Menu"
-							onClick={() => setMobileOpen(!mobileOpen)}
-						>
-							{mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-						</Button>
-					</div>
+					{tiered && links.length > 0 && (
+						<div className="border-border hidden border-t md:block">
+							<SiteNav items={links} className={cn('container mx-auto min-h-11 px-6', layout === 'centered' ? 'justify-center' : 'justify-end')} />
+						</div>
+					)}
 				</div>
-				{layout === 'centered' && <SiteNav items={links} className="container mx-auto hidden justify-center px-6 pb-2 md:flex" />}
-			</div>
 
 			{/* Mobile menu */}
 			{mobileOpen && (
 				<>
 					<div
-						className={`fixed inset-0 bg-black/20 backdrop-blur-sm z-40 md:hidden transition-opacity duration-300 ${menuAnimating ? 'opacity-100' : 'opacity-0'}`}
+						className={`${wide ? 'lg:hidden' : 'md:hidden'} fixed inset-0 bg-black/20 backdrop-blur-sm z-40 transition-opacity duration-300 ${menuAnimating ? 'opacity-100' : 'opacity-0'}`}
 						onClick={() => setMobileOpen(false)}
 					/>
-					<div className="fixed inset-0 z-50 md:hidden pointer-events-none">
+					<div className={cn('fixed inset-0 z-50 pointer-events-none', wide ? 'lg:hidden' : 'md:hidden')}>
 						<div
 							className={`fixed inset-y-0 right-0 w-full max-w-sm bg-background shadow-2xl pointer-events-auto transition-transform duration-300 ${menuAnimating ? 'translate-x-0' : 'translate-x-full'}`}
 						>
@@ -329,6 +360,7 @@ export const AppHeader = ({ settings, site }: AppHeaderProps) => {
 					</div>
 				</>
 			)}
-		</header>
+			</header>
+		</>
 	);
 };

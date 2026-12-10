@@ -255,6 +255,7 @@ export const siteService = {
 				main: menu('header-main'),
 				secondary: menu('header-secondary'),
 				buttons: theme.headerButtons.filter((button) => button.url),
+				tagline: information.tagline,
 			},
 			footer: {
 				layout: theme.footerLayout,

@@ -135,11 +135,11 @@ const color = z.union([z.literal(''), z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use
 export const HEADER_LAYOUTS = ['classic', 'stacked', 'centered', 'actions'] as const;
 export const FOOTER_LAYOUTS = ['columns', 'compact', 'centered'] as const;
 export const BUTTON_VARIANTS = ['default', 'outline', 'secondary', 'ghost', 'destructive', 'link'] as const;
-export const BUTTON_SIZES = ['sm', 'default', 'lg'] as const;
+export const BUTTON_SIZES = ['default', 'xs', 'sm', 'lg', 'icon', 'icon-xs', 'icon-sm', 'icon-lg'] as const;
 export const HEADER_BUTTON_LIMIT = 2;
 
 export const themeSchema = z.object({
-	// The primary color is the one of the application settings
+	// The fifth color, primary, is the one of the application settings
 	colors: z.object({ accent: color, background: color, foreground: color, muted: color }),
 	headerLayout: z.enum(HEADER_LAYOUTS),
 	footerLayout: z.enum(FOOTER_LAYOUTS),
@@ -154,6 +154,8 @@ export const themeSchema = z.object({
 				newTab: z.boolean(),
 				variant: z.enum(BUTTON_VARIANTS),
 				size: z.enum(BUTTON_SIZES),
+				// Name of a lucide icon; themes saved before this have none
+				icon: z.string().max(64).default(''),
 			}),
 		)
 		.max(HEADER_BUTTON_LIMIT),
@@ -169,7 +171,7 @@ export type TTheme = z.infer<typeof themeSchema>;
 /** Matches how the site looks before anyone touches the theme */
 export const DEFAULT_THEME: TTheme = {
 	colors: { accent: '', background: '', foreground: '', muted: '' },
-	headerLayout: 'actions',
+	headerLayout: 'classic',
 	footerLayout: 'columns',
 	megaMenu: true,
 	stickyHeader: true,

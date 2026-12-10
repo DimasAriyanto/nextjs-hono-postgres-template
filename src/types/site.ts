@@ -19,11 +19,13 @@ export type TSiteButton = {
 	url: string;
 	newTab: boolean;
 	variant: 'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'link';
-	size: 'sm' | 'default' | 'lg';
+	size: 'default' | 'xs' | 'sm' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg';
+	/** Name of a lucide icon, empty for none */
+	icon: string;
 };
 
 export type TSiteHeader = {
-	/** `classic` logo left and links right, `stacked` with a bar above, `centered` links below the logo, `actions` all in one row */
+	/** `classic` logo left and links right, `stacked` with a bar above, `centered` links on their own row, `actions` links left, logo centered, buttons right */
 	layout: 'classic' | 'stacked' | 'centered' | 'actions';
 	sticky: boolean;
 	/** Empty shows `defaultLinks` */
@@ -33,6 +35,8 @@ export type TSiteHeader = {
 	/** Shown in the bar of the `stacked` layout */
 	secondary: TSiteLink[];
 	buttons: TSiteButton[];
+	/** Shown under the name in the layouts with room for it */
+	tagline?: string;
 };
 
 export type TSiteFooter = {
