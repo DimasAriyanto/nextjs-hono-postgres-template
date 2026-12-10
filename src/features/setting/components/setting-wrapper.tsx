@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Building2, Contact, GalleryHorizontal, Globe2, Info, Loader2, Palette, Scale, Search } from 'lucide-react';
+import { Building2, Contact, GalleryHorizontal, Globe2, Loader2, Palette, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -16,12 +16,10 @@ import { toastUploadError } from '@/libs/toast';
 import { setAppCurrency, setAppCurrencyDisplay, setAppLocale, setAppTimezone } from '@/libs/dayjs';
 import { CONTENT_LOCALES, DEFAULT_CONTENT_LOCALE, updateSettingSchema, type TBannerItem, type TContentLocale, type TUpdateSettingRequest } from '@/contracts';
 import type { PendingBannerFile } from '@/components/banner-input';
-import { AboutTab } from './tabs/about-tab';
 import { AppearanceTab } from './tabs/appearance-tab';
 import { BannerTab } from './tabs/banner-tab';
 import { ContactTab } from './tabs/contact-tab';
 import { GeneralTab } from './tabs/general-tab';
-import { LegalTab } from './tabs/legal-tab';
 import { RegionalTab } from './tabs/regional-tab';
 import { SeoTab } from './tabs/seo-tab';
 
@@ -70,9 +68,6 @@ export function SettingWrapper() {
 			og_image_url: '',
 			whatsapp_enabled: true,
 			translations: {
-				about_content: { id: '', en: '' },
-				terms_of_service: { id: '', en: '' },
-				privacy_policy: { id: '', en: '' },
 				banners: { id: [], en: [] },
 				whatsapp_welcome_message: { id: '', en: '' },
 				whatsapp_greetings: { id: [], en: [] },
@@ -231,10 +226,6 @@ export function SettingWrapper() {
 									<Building2 className="size-3.5 shrink-0" />
 									<span>General</span>
 								</TabsTrigger>
-								<TabsTrigger value="about" className="gap-1.5">
-									<Info className="size-3.5 shrink-0" />
-									<span>About</span>
-								</TabsTrigger>
 								<TabsTrigger value="contact" className="gap-1.5">
 									<Contact className="size-3.5 shrink-0" />
 									<span>Contact</span>
@@ -250,10 +241,6 @@ export function SettingWrapper() {
 								<TabsTrigger value="banner" className="gap-1.5">
 									<GalleryHorizontal className="size-3.5 shrink-0" />
 									<span>Banner</span>
-								</TabsTrigger>
-								<TabsTrigger value="legal" className="gap-1.5">
-									<Scale className="size-3.5 shrink-0" />
-									<span>Legal</span>
 								</TabsTrigger>
 								<TabsTrigger value="seo" className="gap-1.5">
 									<Search className="size-3.5 shrink-0" />
@@ -272,10 +259,6 @@ export function SettingWrapper() {
 								replacingLogo={replacingLogo}
 								onReplacingLogoChange={setReplacingLogo}
 							/>
-						</TabsContent>
-
-						<TabsContent value="about">
-							<AboutTab form={form} contentLocale={contentLocale} onContentLocaleChange={setContentLocale} />
 						</TabsContent>
 
 						<TabsContent value="contact">
@@ -299,10 +282,6 @@ export function SettingWrapper() {
 								pendingFiles={bannerPendingFiles[contentLocale]}
 								onPendingFilesChange={(files) => setBannerPendingFiles((prev) => ({ ...prev, [contentLocale]: files }))}
 							/>
-						</TabsContent>
-
-						<TabsContent value="legal">
-							<LegalTab form={form} contentLocale={contentLocale} onContentLocaleChange={setContentLocale} />
 						</TabsContent>
 
 						<TabsContent value="seo">

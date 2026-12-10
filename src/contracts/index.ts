@@ -16,12 +16,6 @@ export * from './permission';
 // Notification
 export * from './notification';
 
-// Gallery
-export * from './gallery';
-
-// Faq
-export * from './faq';
-
 // Setting
 export * from './setting';
 

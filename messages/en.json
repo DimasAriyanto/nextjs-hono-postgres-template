@@ -1,6 +1,5 @@
 {
 	"nav": {
-		"gallery": "Gallery",
 		"login": "Login",
 		"register": "Register",
 		"dashboard": "Dashboard",
@@ -20,10 +19,6 @@
 		"contactUs": "Contact Us",
 		"terms": "Terms of Service",
 		"privacy": "Privacy Policy"
-	},
-	"home": {
-		"faqTitle": "Frequently Asked Questions",
-		"galleryTitle": "Gallery"
 	},
 	"banner": {
 		"goToSlide": "Go to slide {number}"
@@ -47,14 +42,6 @@
 			"friday": "Friday",
 			"saturday": "Saturday",
 			"sunday": "Sunday"
-		}
-	},
-	"legal": {
-		"noContent": "Content has not been added yet.",
-		"titles": {
-			"about_content": "About Us",
-			"terms_of_service": "Terms of Service",
-			"privacy_policy": "Privacy Policy"
 		}
 	},
 	"language": {

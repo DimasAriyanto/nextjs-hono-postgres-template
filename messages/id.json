@@ -1,6 +1,5 @@
 {
 	"nav": {
-		"gallery": "Galeri",
 		"login": "Masuk",
 		"register": "Daftar",
 		"dashboard": "Dasbor",
@@ -20,10 +19,6 @@
 		"contactUs": "Hubungi Kami",
 		"terms": "Syarat & Ketentuan",
 		"privacy": "Kebijakan Privasi"
-	},
-	"home": {
-		"faqTitle": "Pertanyaan yang Sering Diajukan",
-		"galleryTitle": "Galeri"
 	},
 	"banner": {
 		"goToSlide": "Ke slide {number}"
@@ -47,14 +42,6 @@
 			"friday": "Jumat",
 			"saturday": "Sabtu",
 			"sunday": "Minggu"
-		}
-	},
-	"legal": {
-		"noContent": "Konten belum ditambahkan.",
-		"titles": {
-			"about_content": "Tentang Kami",
-			"terms_of_service": "Syarat & Ketentuan",
-			"privacy_policy": "Kebijakan Privasi"
 		}
 	},
 	"language": {

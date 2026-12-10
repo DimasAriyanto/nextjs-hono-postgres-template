@@ -62,18 +62,18 @@ Use **flat structure** for:
 
 ### ✅ Nested Structure (large feature, > 3 files)
 
-Example: `features/gallery`
+Example: `features/user`
 
 ```bash
 features/
-└── gallery/
+└── user/
     ├── components/
-    │   ├── gallery-list-wrapper.tsx
+    │   ├── user-list-wrapper.tsx
     │   └── index.ts
     ├── apis/
-    │   └── gallery.api.ts   # the ONLY place in this feature allowed to call the backend
+    │   └── user.api.ts   # the ONLY place in this feature allowed to call the backend
     ├── hooks/
-    │   └── use-gallery.ts
+    │   └── use-user.ts
     └── index.ts
 ```
 
@@ -84,7 +84,7 @@ Use **nested structure** for:
 -   API logic, hooks, or specific types involved.
 -   High maintainability required.
 
-Feature-local types are usually declared inline in the `apis/`/`hooks/` file that uses them (prefixed `T…`, e.g. `TGalleryItem`). Only promote a type to a dedicated file/folder once it's shared by more than one file in the feature. Types shared across the whole app go in `src/types/*.d.ts`.
+Feature-local types are usually declared inline in the `apis/`/`hooks/` file that uses them (prefixed `T…`, e.g. `TUserItem`). Only promote a type to a dedicated file/folder once it's shared by more than one file in the feature. Types shared across the whole app go in `src/types/*.d.ts`.
 
 ---
 
@@ -128,9 +128,9 @@ New backend resource checklist: add a schema in `databases/schemas`, a repositor
 
 -   **Folder & file**: `kebab-case` (example: `section-hero.tsx`).
 -   **React Component**: file in `kebab-case`, component itself in `PascalCase`.
--   **Hooks**: `kebab-case` file, `use-` prefix (example: `use-gallery.ts`).
--   **Types**: prefix `T` (example: `TGalleryItem`); global shared types live in `src/types/*.d.ts`.
--   **API client files**: end with `.api.ts` (example: `gallery.api.ts`).
+-   **Hooks**: `kebab-case` file, `use-` prefix (example: `use-user.ts`).
+-   **Types**: prefix `T` (example: `TUserItem`); global shared types live in `src/types/*.d.ts`.
+-   **API client files**: end with `.api.ts` (example: `user.api.ts`).
 -   **Backend files**: end with `.controller.ts`, `.service.ts`, `.repository.ts`, `.routes.ts`, `.validator.ts`, `.schema.ts` matching their layer.
 
 ---

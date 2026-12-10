@@ -7,14 +7,6 @@ import { hashPasswordSync } from '@/server/utils';
 import { MENU_PERMISSIONS } from '@/constants/permissions';
 import { SETTING_KEYS, SETTING_KEY_GROUP_MAP } from '@/contracts/setting';
 import {
-	faqsEn,
-	faqsId,
-	aboutContentHtmlEn,
-	aboutContentHtmlId,
-	termsOfServiceHtmlEn,
-	termsOfServiceHtmlId,
-	privacyPolicyHtmlEn,
-	privacyPolicyHtmlId,
 	bannersEn,
 	bannersId,
 	whatsappWelcomeMessageEn,
@@ -113,12 +105,6 @@ export async function seed() {
 	// Translatable keys get one row per content locale so switching the site language
 	// actually shows different content (see AppSettingsTable.locale / TRANSLATABLE_SETTING_KEYS).
 	const settingsSeed: { key: string; locale: 'id' | 'en'; value: unknown }[] = [
-		{ key: SETTING_KEYS.ABOUT_CONTENT, locale: 'en', value: aboutContentHtmlEn },
-		{ key: SETTING_KEYS.ABOUT_CONTENT, locale: 'id', value: aboutContentHtmlId },
-		{ key: SETTING_KEYS.TERMS_OF_SERVICE, locale: 'en', value: termsOfServiceHtmlEn },
-		{ key: SETTING_KEYS.TERMS_OF_SERVICE, locale: 'id', value: termsOfServiceHtmlId },
-		{ key: SETTING_KEYS.PRIVACY_POLICY, locale: 'en', value: privacyPolicyHtmlEn },
-		{ key: SETTING_KEYS.PRIVACY_POLICY, locale: 'id', value: privacyPolicyHtmlId },
 		{ key: SETTING_KEYS.BANNERS, locale: 'en', value: bannersEn },
 		{ key: SETTING_KEYS.BANNERS, locale: 'id', value: bannersId },
 		{ key: SETTING_KEYS.WHATSAPP_WELCOME_MESSAGE, locale: 'en', value: whatsappWelcomeMessageEn },
@@ -142,16 +128,6 @@ export async function seed() {
 
 	console.log('settings: ', insertedSettings);
 
-	const insertedFaqs = await db
-		.insert(schema.FaqsTable)
-		.values([
-			...faqsEn.map((faq, index) => ({ ...faq, locale: 'en', sort_order: index })),
-			...faqsId.map((faq, index) => ({ ...faq, locale: 'id', sort_order: index })),
-		])
-		.onConflictDoNothing()
-		.returning();
-
-	console.log('faqs: ', insertedFaqs);
 
 	// Global (non-translatable) settings
 	const globalSettingsSeed: { key: string; value: unknown }[] = [

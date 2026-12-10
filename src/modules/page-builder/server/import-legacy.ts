@@ -13,15 +13,10 @@ import { CONTENT_LOCALES, DEFAULT_CONTENT_LOCALE, isContentLocale, type TContent
 import { slugify, truncate } from '@/libs/string';
 import { baseSlugSchema, pageDocumentSchema, sourceUrl, type TCollectionItem, type TPageDocument, type TPageElement } from '../contracts';
 import { categoryRepository, collectionRepository } from './content-repository';
+import { LEGAL_PAGES } from './legal-content';
 import { albumService, categoryService } from './content-service';
 import { pageRepository } from './repository';
 import { pageService, postService } from './service';
-
-const LEGAL_PAGES = [
-	{ key: 'about_content', slug: 'about', title: { id: 'Tentang Kami', en: 'About Us' } },
-	{ key: 'privacy_policy', slug: 'privacy-policy', title: { id: 'Kebijakan Privasi', en: 'Privacy Policy' } },
-	{ key: 'terms_of_service', slug: 'terms-of-service', title: { id: 'Syarat & Ketentuan', en: 'Terms of Service' } },
-] as const;
 
 const FAQ_TITLE = { id: 'Pertanyaan Umum', en: 'Frequently Asked Questions' };
 

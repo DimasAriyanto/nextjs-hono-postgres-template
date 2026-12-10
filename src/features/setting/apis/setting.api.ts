@@ -9,7 +9,7 @@ import type { ApiSuccessResponse } from '@/types/api-response';
 /**
  * GET /api/v1/settings
  * Get application settings. `contentLocale` resolves the translatable fields
- * (about_content, terms_of_service, privacy_policy, faqs, banners) for that
+ * (banners, WhatsApp texts) for that
  * language — omit it to get the default content locale.
  */
 export async function getSettings(contentLocale?: TContentLocale): Promise<ApiSuccessResponse<TSetting>> {

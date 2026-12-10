@@ -26,9 +26,9 @@ export type TSiteHeader = {
 	/** `classic` logo left and links right, `stacked` with a bar above, `centered` links below the logo, `actions` all in one row */
 	layout: 'classic' | 'stacked' | 'centered' | 'actions';
 	sticky: boolean;
-	/** Empty keeps the core links */
+	/** Empty shows `defaultLinks` */
 	main: TSiteLink[];
-	/** Joined to the core links while `main` is empty, for what the module adds to the site */
+	/** The links of the module itself, for a site without a menu set up */
 	defaultLinks?: TSiteLink[];
 	/** Shown in the bar of the `stacked` layout */
 	secondary: TSiteLink[];

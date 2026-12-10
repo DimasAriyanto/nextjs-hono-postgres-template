@@ -22,7 +22,7 @@ export const bannersEn: TBannerItem[] = [
 		title: 'Secure & Scalable',
 		subtitle: 'Authentication, permissions and more, built in',
 		button_label: 'Learn More',
-		button_link: '/terms-of-service',
+		button_link: '/contact',
 		text_align: 'right',
 	},
 ];
@@ -49,7 +49,7 @@ export const bannersId: TBannerItem[] = [
 		title: 'Aman & Skalabel',
 		subtitle: 'Autentikasi, izin, dan lainnya, sudah terpasang',
 		button_label: 'Pelajari Lebih Lanjut',
-		button_link: '/terms-of-service',
+		button_link: '/contact',
 		text_align: 'right',
 	},
 ];

@@ -13,8 +13,8 @@ export const settingKeys = {
 
 /**
  * Hook to get application settings. Pass `contentLocale` (from next-intl's
- * `useLocale()`) when the caller needs translatable fields (about_content,
- * faqs, banners, etc.) resolved for the visitor's language — e.g. the public
+ * `useLocale()`) when the caller needs translatable fields (banners,
+ * WhatsApp texts) resolved for the visitor's language — e.g. the public
  * home page. Callers that only need the `translations` bundle or
  * non-translatable fields (the admin settings form, header/footer) can omit it.
  */
