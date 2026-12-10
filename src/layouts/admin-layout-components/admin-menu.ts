@@ -3,8 +3,6 @@
 import { usePathname } from "next/navigation"
 import {
   Globe,
-  HelpCircle,
-  Images,
   LayoutDashboard,
   Settings,
   Shield,
@@ -56,24 +54,6 @@ const coreMenuGroups: MenuGroup[] = [
         url: "/gundala-admin/d/role",
         icon: Shield,
         permission: "menu.role.view",
-      },
-    ],
-  },
-  {
-    label: "Content",
-    area: "website",
-    items: [
-      {
-        title: "Photos",
-        url: "/gundala-admin/d/gallery",
-        icon: Images,
-        permission: "menu.gallery.view",
-      },
-      {
-        title: "FAQ",
-        url: "/gundala-admin/d/faq",
-        icon: HelpCircle,
-        permission: "menu.faq.view",
       },
     ],
   },

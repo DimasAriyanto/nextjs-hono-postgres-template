@@ -252,7 +252,13 @@ test('undo and redo step through changes, merging quick typing', () => {
 
 test('the demo pages pass validation', async () => {
 	for (const page of await ok('GET', '/pages?limit=100')) await ok('DELETE', `/pages/${page.id}`);
-	assert.match(await seed(), /3 pages/);
+	const result = await seed();
+	assert.match(result, /3 pages/);
+	// The pages the footer links to
+	assert.match(result, /6 legal pages/);
+	for (const slug of ['about', 'privacy-policy', 'terms-of-service']) {
+		assert.equal((await call('GET', `/pages/public/slug/${slug}?locale=id`)).status, 200, slug);
+	}
 
 	for (const summary of await ok('GET', '/pages')) {
 		const { document } = await ok('GET', `/pages/${summary.id}`);

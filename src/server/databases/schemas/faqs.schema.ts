@@ -1,12 +1,7 @@
 import * as t from 'drizzle-orm/pg-core';
 import { pgTable } from 'drizzle-orm/pg-core';
 
-/**
- * A single FAQ item, per content locale. Replaces the `translations.faqs.{id,en}` jsonb
- * array that used to live in `AppSettingsTable`. `sort_order` controls display order
- * (ascending), editable directly from the admin form — new items default to appending
- * to the end (see `FaqService.createFaq`).
- */
+// No feature reads this any more: kept so the old data stays until the table is dropped on purpose
 export const FaqsTable = pgTable('faqs', {
 	id: t.uuid('id').defaultRandom().primaryKey(),
 	question: t.text('question').notNull(),

@@ -32,7 +32,6 @@ const DEFAULTS: TSetting = {
 	app_name: process.env.APP_NAME || 'My App',
 	description: null,
 	logo_url: null,
-	about_content: null,
 	contact_email: null,
 	contact_phone: null,
 	address: null,
@@ -43,8 +42,6 @@ const DEFAULTS: TSetting = {
 	locale: 'en-US',
 	currency: 'IDR',
 	currency_display: 'code',
-	terms_of_service: null,
-	privacy_policy: null,
 	primary_color: null,
 	banners: [],
 	banner_display_mode: 'carousel',
@@ -59,9 +56,6 @@ const DEFAULTS: TSetting = {
 	whatsapp_greetings: [],
 	whatsapp_quick_replies: [],
 	translations: {
-		about_content: { id: null, en: null },
-		terms_of_service: { id: null, en: null },
-		privacy_policy: { id: null, en: null },
 		banners: { id: [], en: [] },
 		whatsapp_welcome_message: { id: null, en: null },
 		whatsapp_greetings: { id: [], en: [] },
@@ -72,7 +66,7 @@ const DEFAULTS: TSetting = {
 export class SettingService {
 	/**
 	 * Get all settings, assembled from key/value rows with defaults for anything not yet set.
-	 * Translatable keys (about_content, terms_of_service, privacy_policy, banners) are
+	 * Translatable keys (banners and the WhatsApp texts) are
 	 * resolved for `contentLocale` — defaulting to the admin-configured default content locale
 	 * (Settings > Regional > Default Language, itself defaulting to `DEFAULT_CONTENT_LOCALE` env
 	 * var) when omitted — falling back to that same default locale, then to defaults. The full
@@ -101,7 +95,6 @@ export class SettingService {
 			app_name: global(SETTING_KEYS.APP_NAME, DEFAULTS.app_name),
 			description: global(SETTING_KEYS.DESCRIPTION, DEFAULTS.description),
 			logo_url: global(SETTING_KEYS.LOGO_URL, DEFAULTS.logo_url),
-			about_content: resolved(SETTING_KEYS.ABOUT_CONTENT, DEFAULTS.about_content),
 			contact_email: global(SETTING_KEYS.CONTACT_EMAIL, DEFAULTS.contact_email),
 			contact_phone: global(SETTING_KEYS.CONTACT_PHONE, DEFAULTS.contact_phone),
 			address: global(SETTING_KEYS.ADDRESS, DEFAULTS.address),
@@ -112,8 +105,6 @@ export class SettingService {
 			locale: global(SETTING_KEYS.LOCALE, DEFAULTS.locale),
 			currency: global(SETTING_KEYS.CURRENCY, DEFAULTS.currency),
 			currency_display: global(SETTING_KEYS.CURRENCY_DISPLAY, DEFAULTS.currency_display),
-			terms_of_service: resolved(SETTING_KEYS.TERMS_OF_SERVICE, DEFAULTS.terms_of_service),
-			privacy_policy: resolved(SETTING_KEYS.PRIVACY_POLICY, DEFAULTS.privacy_policy),
 			primary_color: global(SETTING_KEYS.PRIMARY_COLOR, DEFAULTS.primary_color) || DEFAULTS.primary_color,
 			banners: resolved(SETTING_KEYS.BANNERS, DEFAULTS.banners),
 			banner_display_mode: global(SETTING_KEYS.BANNER_DISPLAY_MODE, DEFAULTS.banner_display_mode),
@@ -128,9 +119,6 @@ export class SettingService {
 			whatsapp_greetings: resolved(SETTING_KEYS.WHATSAPP_GREETINGS, DEFAULTS.whatsapp_greetings),
 			whatsapp_quick_replies: resolved(SETTING_KEYS.WHATSAPP_QUICK_REPLIES, DEFAULTS.whatsapp_quick_replies),
 			translations: {
-				about_content: allLocales(SETTING_KEYS.ABOUT_CONTENT, DEFAULTS.about_content),
-				terms_of_service: allLocales(SETTING_KEYS.TERMS_OF_SERVICE, DEFAULTS.terms_of_service),
-				privacy_policy: allLocales(SETTING_KEYS.PRIVACY_POLICY, DEFAULTS.privacy_policy),
 				banners: allLocales(SETTING_KEYS.BANNERS, DEFAULTS.banners),
 				whatsapp_welcome_message: allLocales(SETTING_KEYS.WHATSAPP_WELCOME_MESSAGE, DEFAULTS.whatsapp_welcome_message),
 				whatsapp_greetings: allLocales(SETTING_KEYS.WHATSAPP_GREETINGS, DEFAULTS.whatsapp_greetings),

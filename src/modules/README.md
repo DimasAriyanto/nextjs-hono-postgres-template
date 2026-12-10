@@ -11,7 +11,7 @@ Each folder here is one installed module. Uninstalled modules wait in `module-st
 | `npm run module:remove <name>` | Move a module back to the store, then sync |
 | `npm run module:sync` | Regenerate `_generated/` and module pages after editing a `module.json` |
 | `npm run db:sync-permissions` | Insert missing permission keys into the database |
-| `npm run db:seed:demo` | Fill empty modules with demo data (local databases only, unless `-- --allow-remote`) |
+| `npm run db:seed:demo` | Fill empty modules with demo data (local databases only, unless `-- --allow-remote`). With page-builder this also creates the about, privacy policy and terms pages the footer links to |
 | `npm test` | Run all tests on a throwaway Postgres; `npm test -- rental` runs matching files only |
 
 After `module:add`: `db:generate`, review the SQL, `db:migrate`, `db:sync-permissions`.

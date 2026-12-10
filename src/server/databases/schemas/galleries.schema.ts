@@ -1,6 +1,7 @@
 import * as t from 'drizzle-orm/pg-core';
 import { pgTable } from 'drizzle-orm/pg-core';
 
+// No feature reads this any more: kept so the old data stays until the table is dropped on purpose
 export const GalleriesTable = pgTable('galleries', {
 	id: t.uuid('id').defaultRandom().primaryKey(),
 	url: t.text('url').notNull(),

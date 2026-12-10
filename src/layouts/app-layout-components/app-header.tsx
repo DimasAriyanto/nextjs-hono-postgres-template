@@ -134,12 +134,6 @@ function UserMenu({ name, avatarUrl, onLogout }: { name: string; avatarUrl?: str
 	);
 }
 
-// ── Nav ────────────────────────────────────────────────────────────────────────
-
-const NAV_ITEMS = [
-	{ href: '/#gallery', labelKey: 'gallery' },
-] as const;
-
 // ── Brand ──────────────────────────────────────────────────────────────────────
 
 function Brand({ appName, logoUrl, className }: { appName: string; logoUrl?: string | null; className?: string }) {
@@ -205,12 +199,8 @@ export const AppHeader = ({ settings, site }: AppHeaderProps) => {
 	const avatarUrl = user?.avatar_url;
 
 	const layout = site?.layout ?? 'actions';
-	const links: TSiteLink[] = site?.main.length
-		? site.main
-		: [
-			...(site?.defaultLinks ?? []),
-			...NAV_ITEMS.map((item) => ({ id: item.href, title: t(item.labelKey), description: '', href: item.href, newTab: false, mega: false, children: [] })),
-		];
+	// Without a menu set up, the links the installed module offers
+	const links: TSiteLink[] = site?.main.length ? site.main : (site?.defaultLinks ?? []);
 	const secondary = layout === 'stacked' ? (site?.secondary ?? []) : [];
 
 	const account = user ? (

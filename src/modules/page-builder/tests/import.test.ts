@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { importLegacy } from '@/modules/page-builder/server/import-legacy';
 import { db } from '@/server/databases/client';
-import { ArticleCategoriesTable, ArticlesTable, FaqsTable, GalleriesTable } from '@/server/databases/schemas';
+import { AppSettingsTable, ArticleCategoriesTable, ArticlesTable, FaqsTable, GalleriesTable } from '@/server/databases/schemas';
 import { call, ok } from '../../../../tests/helpers';
 
 test('old content is copied once, and a dry run writes nothing', async () => {
@@ -22,6 +22,10 @@ test('old content is copied once, and a dry run writes nothing', async () => {
 	await db.insert(GalleriesTable).values({ url: '/uploads/galleries/a.jpg', path: 'galleries/a.jpg', filename: 'a.jpg', size: 5, mime_type: 'image/jpeg' });
 	await db.insert(FaqsTable).values({ question: 'Apa ini?', answer: 'Contoh', locale: 'id' });
 
+	for (const key of ['about_content', 'privacy_policy', 'terms_of_service']) {
+		await db.insert(AppSettingsTable).values({ key, locale: 'id', value: '<p>Teks lama</p>' });
+	}
+
 	const pagesBefore = (await ok('GET', '/pages')).length;
 	const preview = await importLegacy({ dryRun: true });
 	assert.ok(preview.created.length > 0);
@@ -40,7 +44,6 @@ test('old content is copied once, and a dry run writes nothing', async () => {
 	const html = post.document.sections[0].columns[0].elements[0].content.html;
 	assert.ok(html.includes('<strong>tebal</strong>') && !html.includes('script'));
 
-	// The legal texts come from the core seed
 	for (const slug of ['about', 'privacy-policy', 'terms-of-service', 'faq']) {
 		assert.equal((await call('GET', `/pages/public/slug/${slug}?locale=id`)).status, 200, slug);
 	}

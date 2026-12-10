@@ -14,7 +14,6 @@ export const SETTING_GROUPS = {
 	GENERAL: 'general',
 	CONTACT: 'contact',
 	REGIONAL: 'regional',
-	LEGAL: 'legal',
 	APPEARANCE: 'appearance',
 	BANNER: 'banner',
 	SEO: 'seo',
@@ -26,7 +25,6 @@ export const SETTING_KEYS = {
 	APP_NAME: 'app_name',
 	DESCRIPTION: 'description',
 	LOGO_URL: 'logo_url',
-	ABOUT_CONTENT: 'about_content',
 	CONTACT_EMAIL: 'contact_email',
 	CONTACT_PHONE: 'contact_phone',
 	ADDRESS: 'address',
@@ -37,8 +35,6 @@ export const SETTING_KEYS = {
 	LOCALE: 'locale',
 	CURRENCY: 'currency',
 	CURRENCY_DISPLAY: 'currency_display',
-	TERMS_OF_SERVICE: 'terms_of_service',
-	PRIVACY_POLICY: 'privacy_policy',
 	PRIMARY_COLOR: 'primary_color',
 	BANNERS: 'banners',
 	BANNER_DISPLAY_MODE: 'banner_display_mode',
@@ -61,7 +57,6 @@ export const SETTING_KEY_GROUP_MAP: Record<TSettingKey, TSettingGroup> = {
 	[SETTING_KEYS.APP_NAME]: SETTING_GROUPS.GENERAL,
 	[SETTING_KEYS.DESCRIPTION]: SETTING_GROUPS.GENERAL,
 	[SETTING_KEYS.LOGO_URL]: SETTING_GROUPS.GENERAL,
-	[SETTING_KEYS.ABOUT_CONTENT]: SETTING_GROUPS.GENERAL,
 	[SETTING_KEYS.CONTACT_EMAIL]: SETTING_GROUPS.CONTACT,
 	[SETTING_KEYS.CONTACT_PHONE]: SETTING_GROUPS.CONTACT,
 	[SETTING_KEYS.ADDRESS]: SETTING_GROUPS.CONTACT,
@@ -72,8 +67,6 @@ export const SETTING_KEY_GROUP_MAP: Record<TSettingKey, TSettingGroup> = {
 	[SETTING_KEYS.LOCALE]: SETTING_GROUPS.REGIONAL,
 	[SETTING_KEYS.CURRENCY]: SETTING_GROUPS.REGIONAL,
 	[SETTING_KEYS.CURRENCY_DISPLAY]: SETTING_GROUPS.REGIONAL,
-	[SETTING_KEYS.TERMS_OF_SERVICE]: SETTING_GROUPS.LEGAL,
-	[SETTING_KEYS.PRIVACY_POLICY]: SETTING_GROUPS.LEGAL,
 	[SETTING_KEYS.PRIMARY_COLOR]: SETTING_GROUPS.APPEARANCE,
 	[SETTING_KEYS.BANNERS]: SETTING_GROUPS.BANNER,
 	[SETTING_KEYS.BANNER_DISPLAY_MODE]: SETTING_GROUPS.BANNER,
@@ -91,9 +84,6 @@ export const SETTING_KEY_GROUP_MAP: Record<TSettingKey, TSettingGroup> = {
 
 /** Keys that are stored per content locale (see `AppSettingsTable.locale`) instead of a single global row. */
 export const TRANSLATABLE_SETTING_KEYS = [
-	SETTING_KEYS.ABOUT_CONTENT,
-	SETTING_KEYS.TERMS_OF_SERVICE,
-	SETTING_KEYS.PRIVACY_POLICY,
 	SETTING_KEYS.BANNERS,
 	SETTING_KEYS.WHATSAPP_WELCOME_MESSAGE,
 	SETTING_KEYS.WHATSAPP_GREETINGS,
@@ -166,9 +156,6 @@ export function extractMapsEmbedUrl(value: string): string {
  * supported locale, partial (a locale can be left untranslated).
  */
 export const settingTranslationsSchema = z.object({
-	about_content: z.record(z.enum(CONTENT_LOCALES), z.string().nullable()).optional(),
-	terms_of_service: z.record(z.enum(CONTENT_LOCALES), z.string().nullable()).optional(),
-	privacy_policy: z.record(z.enum(CONTENT_LOCALES), z.string().nullable()).optional(),
 	banners: z.record(z.enum(CONTENT_LOCALES), z.array(bannerItemSchema)).optional(),
 	whatsapp_welcome_message: z.record(z.enum(CONTENT_LOCALES), z.string().nullable()).optional(),
 	whatsapp_greetings: z.record(z.enum(CONTENT_LOCALES), z.array(z.string())).optional(),
@@ -179,8 +166,7 @@ export type TSettingTranslations = z.infer<typeof settingTranslationsSchema>;
 
 /**
  * Update settings request schema — a partial patch over the known setting keys.
- * Translatable keys (about_content, terms_of_service, privacy_policy,
- * banners) are sent via `translations`, not as flat fields.
+ * Translatable keys (banners and the WhatsApp texts) are sent via `translations`, not as flat fields.
  */
 export const updateSettingSchema = z.object({
 	app_name: z.string().min(1, 'App name is required').optional(),
@@ -218,7 +204,6 @@ export const settingSchema = z.object({
 	app_name: z.string(),
 	description: z.string().nullable(),
 	logo_url: z.string().nullable(),
-	about_content: z.string().nullable(),
 	contact_email: z.string().nullable(),
 	contact_phone: z.string().nullable(),
 	address: z.string().nullable(),
@@ -229,8 +214,6 @@ export const settingSchema = z.object({
 	locale: z.string(),
 	currency: z.string(),
 	currency_display: z.enum(CURRENCY_DISPLAY_FORMATS),
-	terms_of_service: z.string().nullable(),
-	privacy_policy: z.string().nullable(),
 	primary_color: z.string().nullable(),
 	banners: z.array(bannerItemSchema),
 	banner_display_mode: z.enum(BANNER_DISPLAY_MODES),

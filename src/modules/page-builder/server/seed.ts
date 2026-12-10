@@ -1,8 +1,9 @@
 import type { TModuleSeed } from '@/types/module';
-import { DEFAULT_CONTENT_LOCALE } from '@/i18n/config';
+import { CONTENT_LOCALES, DEFAULT_CONTENT_LOCALE } from '@/i18n/config';
 import type { TElementType, TPageBlock, TPageElement, TPageSection } from '../contracts';
 import { categoryRepository } from './content-repository';
 import { albumService, categoryService, downloadService } from './content-service';
+import { LEGAL_PAGES } from './legal-content';
 import { pageRepository } from './repository';
 import { pageService, postService } from './service';
 import { menuRepository } from './site-repository';
@@ -208,12 +209,37 @@ const seedMenus = async () => {
 	return '1 header menu';
 };
 
+/** Checked one by one, since the footer and sign-in screens link to each of them */
+const seedLegalPages = async () => {
+	let created = 0;
+
+	for (const { slug, title, html } of LEGAL_PAGES) {
+		for (const locale of CONTENT_LOCALES) {
+			if (await pageRepository.findBySlug('page', locale, slug)) continue;
+
+			const page = await pageService.create({
+				title: title[locale],
+				slug,
+				locale,
+				is_home: false,
+				document: { sections: [section({}, [element('heading', { text: title[locale], level: 1 }), element('rich-text', { html: html[locale] })])] },
+			});
+			await pageService.publish(page.id);
+			created++;
+		}
+	}
+
+	return created ? `${created} legal pages` : null;
+};
+
 /** The parts are checked apart, so a site that already has pages still gets the demo posts */
 const seed: TModuleSeed = async () => {
 	const results: string[] = [];
 	if ((await pageRepository.count({ type: 'page' })) === 0) results.push(await seedPages());
 	if ((await categoryRepository.findAll({})).length === 0) results.push(await seedContent());
 	if ((await menuRepository.findAll()).length === 0) results.push(await seedMenus());
+	const legal = await seedLegalPages();
+	if (legal) results.push(legal);
 
 	return results.join('; ') || 'skipped, already has data';
 };
