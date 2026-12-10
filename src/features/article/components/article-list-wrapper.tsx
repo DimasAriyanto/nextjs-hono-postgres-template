@@ -154,7 +154,7 @@ export function ArticleListWrapper() {
 			<PageHeader
 				breadcrumbs={[
 					{ label: 'Dashboard', href: '/gundala-admin/d' },
-					{ label: 'Content Management' },
+					{ label: 'Website' },
 					{ label: 'Article' },
 				]}
 				title="Articles"

@@ -16,6 +16,7 @@ export const RESERVED_SLUGS = [
 	'forgot-password',
 	'gundala-admin',
 	'login',
+	'preview',
 	'privacy-policy',
 	'register',
 	'reset-password',
@@ -41,6 +42,9 @@ const sourceUrl = z
 
 const nodeId = z.string().min(1).max(64);
 const text = (max: number) => z.string().max(max);
+const items = <T extends z.ZodRawShape>(shape: T, max = 50) => z.array(z.object(shape)).max(max);
+
+export const IMAGE_SHAPES = ['rounded', 'square', 'circle', 'hexagon'] as const;
 
 export const ALIGNMENTS = ['left', 'center', 'right'] as const;
 
@@ -56,13 +60,25 @@ export const pageElementSchema = z.discriminatedUnion('type', [
 	element('heading', { text: text(300), level: z.number().int().min(1).max(4) }),
 	element('paragraph', { text: text(5000) }),
 	element('rich-text', { html: text(100_000) }),
-	element('image', { url: sourceUrl, alt: text(300), caption: text(300), link: linkUrl }),
+	// `shape` is optional so documents saved before it existed stay valid
+	element('image', { url: sourceUrl, alt: text(300), caption: text(300), link: linkUrl, shape: z.enum(IMAGE_SHAPES).optional() }),
 	element('button', { label: text(100), url: linkUrl, variant: z.enum(['primary', 'outline']), newTab: z.boolean() }),
 	element('list', { items: z.array(text(500)).max(50), ordered: z.boolean() }),
 	element('quote', { text: text(2000), author: text(150) }),
 	element('video', { url: sourceUrl }),
 	element('accordion', { items: z.array(z.object({ title: text(300), text: text(5000) })).max(50) }),
 	element('badge', { text: text(100) }),
+	element('preformatted', { text: text(20_000) }),
+	element('table', { rows: z.array(z.array(text(500)).max(12)).max(100), header: z.boolean(), caption: text(300) }),
+	element('info-grid', { columns: z.number().int().min(1).max(4), items: items({ label: text(150), value: text(300) }) }),
+	element('card-grid', {
+		columns: z.number().int().min(1).max(4),
+		items: items({ imageUrl: sourceUrl, title: text(300), text: text(2000), linkUrl, linkLabel: text(100) }),
+	}),
+	element('pipeline', { direction: z.enum(['horizontal', 'vertical']), items: items({ title: text(300), text: text(2000) }) }),
+	element('testimonials', { items: items({ quote: text(2000), name: text(150), role: text(150), imageUrl: sourceUrl }) }),
+	element('image-collage', { items: items({ url: sourceUrl, alt: text(300) }, 8) }),
+	element('table-of-contents', { title: text(150) }),
 ]);
 
 export type TPageElement = z.infer<typeof pageElementSchema>;
@@ -79,19 +95,81 @@ export const pageColumnSchema = z.object({
 
 export type TPageColumn = z.infer<typeof pageColumnSchema>;
 
+// ---------- blocks: sections that lay themselves out, instead of holding columns ----------
+
+const block = <TType extends string, TShape extends z.ZodRawShape>(type: TType, shape: TShape) =>
+	z.object({ type: z.literal(type), ...shape });
+
+const height = z.number().int().min(200).max(900);
+
+export const pageBlockSchema = z.discriminatedUnion('type', [
+	block('separator', { label: text(200), line: z.enum(['solid', 'dashed', 'dotted']), align: z.enum(ALIGNMENTS) }),
+	block('hero', {
+		layout: z.enum(['center', 'split', 'overlay']),
+		minHeight: height,
+		eyebrow: text(150),
+		heading: text(300),
+		highlight: text(150),
+		description: text(2000),
+		primaryLabel: text(100),
+		primaryUrl: linkUrl,
+		secondaryLabel: text(100),
+		secondaryUrl: linkUrl,
+		imageUrl: sourceUrl,
+		imageAlt: text(300),
+	}),
+	block('carousel', {
+		minHeight: height,
+		/** Seconds per slide, 0 to leave it still */
+		autoplay: z.number().int().min(0).max(60),
+		showArrows: z.boolean(),
+		showDots: z.boolean(),
+		items: items({ imageUrl: sourceUrl, imageAlt: text(300), subtitle: text(150), title: text(300), text: text(2000), linkLabel: text(100), linkUrl }, 20),
+	}),
+	block('card-carousel', {
+		heading: text(300),
+		perView: z.number().int().min(1).max(4),
+		items: items({ imageUrl: sourceUrl, title: text(300), text: text(2000), linkUrl, linkLabel: text(100) }, 30),
+	}),
+	block('gallery', {
+		heading: text(300),
+		layout: z.enum(['grid', 'featured', 'masonry']),
+		columns: z.number().int().min(2).max(6),
+		aspect: z.enum(['square', 'landscape', 'portrait', 'original']),
+		showCaptions: z.boolean(),
+		lightbox: z.boolean(),
+		items: items({ url: sourceUrl, alt: text(300), caption: text(300) }, 60),
+	}),
+	block('milestones', {
+		heading: text(300),
+		variant: z.enum(['timeline', 'cards']),
+		items: items({ period: text(100), title: text(300), text: text(2000) }),
+	}),
+]);
+
+export type TPageBlock = z.infer<typeof pageBlockSchema>;
+export type TBlockType = TPageBlock['type'];
+
 export const SECTION_BACKGROUNDS = ['none', 'muted', 'primary', 'dark'] as const;
 export const SECTION_PADDINGS = ['none', 'sm', 'md', 'lg'] as const;
 export const SECTION_WIDTHS = ['contained', 'full'] as const;
 
-export const pageSectionSchema = z.object({
-	id: nodeId,
-	settings: z.object({
-		background: z.enum(SECTION_BACKGROUNDS),
-		padding: z.enum(SECTION_PADDINGS),
-		width: z.enum(SECTION_WIDTHS),
-	}),
-	columns: z.array(pageColumnSchema).min(1).max(6),
-});
+export const pageSectionSchema = z
+	.object({
+		id: nodeId,
+		settings: z.object({
+			background: z.enum(SECTION_BACKGROUNDS),
+			padding: z.enum(SECTION_PADDINGS),
+			width: z.enum(SECTION_WIDTHS),
+		}),
+		/** Present on a block section, which then has no columns */
+		block: pageBlockSchema.optional(),
+		columns: z.array(pageColumnSchema).max(6),
+	})
+	.refine((section) => (section.block ? section.columns.length === 0 : section.columns.length > 0), {
+		message: 'A section holds either columns or a block',
+		path: ['columns'],
+	});
 
 export type TPageSection = z.infer<typeof pageSectionSchema>;
 

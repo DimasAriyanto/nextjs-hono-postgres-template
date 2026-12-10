@@ -1,0 +1,100 @@
+/** Icons and names of everything that can be put on a page */
+import {
+	Badge,
+	Clapperboard,
+	CodeXml,
+	Columns3,
+	FileText,
+	GalleryHorizontal,
+	GalleryHorizontalEnd,
+	Grid3x3,
+	Heading2,
+	Image,
+	Images,
+	LayoutGrid,
+	LayoutTemplate,
+	List,
+	ListCollapse,
+	ListOrdered,
+	ListTree,
+	MessagesSquare,
+	MousePointerClick,
+	PanelsTopLeft,
+	Pilcrow,
+	Quote,
+	SeparatorHorizontal,
+	Table2,
+	Trophy,
+	type LucideIcon,
+} from 'lucide-react';
+import type { TBlockType, TElementType } from '@/modules/page-builder/contracts';
+import { BLOCK_LABELS, ELEMENT_LABELS, type TNode } from '@/modules/page-builder/ui/document';
+
+const ELEMENT_ICONS: Record<TElementType, LucideIcon> = {
+	heading: Heading2,
+	paragraph: Pilcrow,
+	'rich-text': FileText,
+	image: Image,
+	button: MousePointerClick,
+	list: List,
+	quote: Quote,
+	video: Clapperboard,
+	accordion: ListCollapse,
+	badge: Badge,
+	preformatted: CodeXml,
+	table: Table2,
+	'info-grid': Grid3x3,
+	'card-grid': LayoutGrid,
+	pipeline: ListOrdered,
+	testimonials: MessagesSquare,
+	'image-collage': Images,
+	'table-of-contents': ListTree,
+};
+
+const BLOCK_ICONS: Record<TBlockType, LucideIcon> = {
+	hero: LayoutTemplate,
+	carousel: GalleryHorizontalEnd,
+	'card-carousel': GalleryHorizontal,
+	gallery: Images,
+	milestones: Trophy,
+	separator: SeparatorHorizontal,
+};
+
+export const SECTION_ICON = PanelsTopLeft;
+export const COLUMN_ICON = Columns3;
+
+export const ELEMENT_TOOLS = (Object.keys(ELEMENT_LABELS) as TElementType[]).map((type) => ({
+	id: type,
+	label: ELEMENT_LABELS[type],
+	icon: ELEMENT_ICONS[type],
+	source: { element: type },
+}));
+
+export const BLOCK_TOOLS = (Object.keys(BLOCK_LABELS) as TBlockType[]).map((type) => ({
+	id: type,
+	label: BLOCK_LABELS[type],
+	icon: BLOCK_ICONS[type],
+	source: { block: type },
+}));
+
+export const QUICK_LAYOUTS = [
+	{ label: '1 column', sizes: [12] },
+	{ label: '2 columns', sizes: [6, 6] },
+	{ label: '8 / 4', sizes: [8, 4] },
+	{ label: '3 columns', sizes: [4, 4, 4] },
+	{ label: '4 columns', sizes: [3, 3, 3, 3] },
+];
+
+export function nodeIcon(node: TNode) {
+	if (node.kind === 'column') return COLUMN_ICON;
+	if (node.kind === 'element') return ELEMENT_ICONS[node.element.type];
+
+	return node.section.block ? BLOCK_ICONS[node.section.block.type] : SECTION_ICON;
+}
+
+export function nodeLabel(node: TNode) {
+	if (node.kind === 'column') return `Column ${node.index + 1}`;
+	if (node.kind === 'element') return ELEMENT_LABELS[node.element.type];
+
+	return node.section.block ? BLOCK_LABELS[node.section.block.type] : 'Section';
+}

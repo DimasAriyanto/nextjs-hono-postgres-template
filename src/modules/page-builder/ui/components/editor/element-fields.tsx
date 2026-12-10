@@ -1,60 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { Loader2, Plus, Trash2, Upload } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
-import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
-import { uploadImage } from '@/features/upload/apis/upload.api';
-import { toastUploadError } from '@/libs/toast';
-import type { TPageElement } from '@/modules/page-builder/contracts';
+import { IMAGE_SHAPES, type TPageElement } from '@/modules/page-builder/contracts';
 import { ChoiceField } from './choice-field';
+import { ImageField, ItemsField, SwitchField, TextField } from './fields';
 
-function TextField({ label, value, onChange, rows }: { label: string; value: string; onChange: (value: string) => void; rows?: number }) {
-	const id = `field-${label.toLowerCase().replace(/\W+/g, '-')}`;
-
-	return (
-		<div className="grid gap-1.5">
-			<Label htmlFor={id}>{label}</Label>
-			{rows ? (
-				<Textarea id={id} rows={rows} value={value} onChange={(e) => onChange(e.target.value)} />
-			) : (
-				<Input id={id} value={value} onChange={(e) => onChange(e.target.value)} />
-			)}
-		</div>
-	);
-}
-
-function ImageUpload({ onUploaded }: { onUploaded: (url: string) => void }) {
-	const [busy, setBusy] = useState(false);
-
-	const upload = async (file: File | undefined) => {
-		if (!file) return;
-
-		setBusy(true);
-		try {
-			const { data } = await uploadImage({ file, folder: 'uploads' });
-			onUploaded(data.url);
-		} catch (error) {
-			toastUploadError(error, 'image');
-		} finally {
-			setBusy(false);
-		}
-	};
-
-	return (
-		<Button variant="outline" size="sm" asChild disabled={busy}>
-			<label className="cursor-pointer">
-				{busy ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Upload className="size-4 mr-2" />}
-				Upload image
-				<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => upload(e.target.files?.[0])} />
-			</label>
-		</Button>
-	);
-}
+const COLUMN_CHOICES: [string, string][] = [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']];
 
 interface ElementFieldsProps {
 	element: TPageElement;
@@ -88,8 +39,13 @@ export function ElementFields({ element, onChange }: ElementFieldsProps) {
 		case 'image':
 			return (
 				<>
-					<ImageUpload onUploaded={(url) => patch(element, { url })} />
-					<TextField label="Image address" value={element.content.url} onChange={(url) => patch(element, { url })} />
+					<ImageField value={element.content.url} onChange={(url) => patch(element, { url })} />
+					<ChoiceField
+						label="Shape"
+						value={element.content.shape ?? 'rounded'}
+						options={IMAGE_SHAPES.map((shape) => [shape, shape.charAt(0).toUpperCase() + shape.slice(1)])}
+						onChange={(shape) => patch(element, { shape: shape as (typeof IMAGE_SHAPES)[number] })}
+					/>
 					<TextField label="Description for screen readers" value={element.content.alt} onChange={(alt) => patch(element, { alt })} />
 					<TextField label="Caption" value={element.content.caption} onChange={(caption) => patch(element, { caption })} />
 					<TextField label="Link" value={element.content.link} onChange={(link) => patch(element, { link })} />
@@ -106,10 +62,7 @@ export function ElementFields({ element, onChange }: ElementFieldsProps) {
 						options={[['primary', 'Filled'], ['outline', 'Outline']]}
 						onChange={(variant) => patch(element, { variant: variant as 'primary' | 'outline' })}
 					/>
-					<div className="flex items-center justify-between">
-						<Label htmlFor="new-tab">Open in a new tab</Label>
-						<Switch id="new-tab" checked={element.content.newTab} onCheckedChange={(newTab) => patch(element, { newTab })} />
-					</div>
+					<SwitchField label="Open in a new tab" checked={element.content.newTab} onChange={(newTab) => patch(element, { newTab })} />
 				</>
 			);
 		case 'list':
@@ -121,10 +74,7 @@ export function ElementFields({ element, onChange }: ElementFieldsProps) {
 						value={element.content.items.join('\n')}
 						onChange={(value) => patch(element, { items: value.split('\n') })}
 					/>
-					<div className="flex items-center justify-between">
-						<Label htmlFor="ordered">Numbered</Label>
-						<Switch id="ordered" checked={element.content.ordered} onCheckedChange={(ordered) => patch(element, { ordered })} />
-					</div>
+					<SwitchField label="Numbered" checked={element.content.ordered} onChange={(ordered) => patch(element, { ordered })} />
 				</>
 			);
 		case 'quote':
@@ -136,31 +86,121 @@ export function ElementFields({ element, onChange }: ElementFieldsProps) {
 			);
 		case 'video':
 			return <TextField label="YouTube, Vimeo or video file address" value={element.content.url} onChange={(url) => patch(element, { url })} />;
-		case 'accordion': {
-			const { items } = element.content;
-			const setItem = (index: number, item: Partial<(typeof items)[number]>) =>
-				patch(element, { items: items.map((current, i) => (i === index ? { ...current, ...item } : current)) });
-
+		case 'accordion':
 			return (
-				<div className="grid gap-3">
-					{items.map((item, index) => (
-						<div key={index} className="grid gap-2 rounded-md border p-2">
-							<TextField label={`Title ${index + 1}`} value={item.title} onChange={(title) => setItem(index, { title })} />
-							<TextField label={`Content ${index + 1}`} rows={3} value={item.text} onChange={(text) => setItem(index, { text })} />
-							<Button variant="ghost" size="sm" className="justify-self-end text-red-500" onClick={() => patch(element, { items: items.filter((_, i) => i !== index) })}>
-								<Trash2 className="size-4 mr-1" />
-								Remove
-							</Button>
-						</div>
-					))}
-					<Button variant="outline" size="sm" onClick={() => patch(element, { items: [...items, { title: '', text: '' }] })}>
-						<Plus className="size-4 mr-1" />
-						Add item
-					</Button>
-				</div>
+				<ItemsField
+					noun="item"
+					items={element.content.items}
+					fields={[{ key: 'title', label: 'Title' }, { key: 'text', label: 'Content', kind: 'textarea' }]}
+					blank={{ title: '', text: '' }}
+					max={50}
+					onChange={(items) => patch(element, { items })}
+				/>
 			);
-		}
 		case 'badge':
 			return <TextField label="Text" value={element.content.text} onChange={(text) => patch(element, { text })} />;
+		case 'preformatted':
+			return <TextField label="Text, shown exactly as typed" rows={10} value={element.content.text} onChange={(text) => patch(element, { text })} />;
+		case 'table':
+			return (
+				<>
+					<TextField
+						label="Rows"
+						rows={8}
+						hint="One row per line, cells separated by |"
+						value={element.content.rows.map((row) => row.join('|')).join('\n')}
+						onChange={(value) => patch(element, { rows: value.split('\n').map((line) => line.split('|')) })}
+					/>
+					<SwitchField label="First row is a heading" checked={element.content.header} onChange={(header) => patch(element, { header })} />
+					<TextField label="Caption" value={element.content.caption} onChange={(caption) => patch(element, { caption })} />
+				</>
+			);
+		case 'info-grid':
+			return (
+				<>
+					<ChoiceField label="Columns" value={String(element.content.columns)} options={COLUMN_CHOICES} onChange={(v) => patch(element, { columns: Number(v) })} />
+					<ItemsField
+						noun="entry"
+						items={element.content.items}
+						fields={[{ key: 'label', label: 'Label' }, { key: 'value', label: 'Value' }]}
+						blank={{ label: '', value: '' }}
+						max={50}
+						onChange={(items) => patch(element, { items })}
+					/>
+				</>
+			);
+		case 'card-grid':
+			return (
+				<>
+					<ChoiceField label="Columns" value={String(element.content.columns)} options={COLUMN_CHOICES} onChange={(v) => patch(element, { columns: Number(v) })} />
+					<ItemsField
+						noun="card"
+						items={element.content.items}
+						fields={[
+							{ key: 'imageUrl', label: 'Image', kind: 'image' },
+							{ key: 'title', label: 'Title' },
+							{ key: 'text', label: 'Text', kind: 'textarea' },
+							{ key: 'linkUrl', label: 'Link' },
+							{ key: 'linkLabel', label: 'Link label' },
+						]}
+						blank={{ imageUrl: '', title: '', text: '', linkUrl: '', linkLabel: '' }}
+						max={50}
+						onChange={(items) => patch(element, { items })}
+					/>
+				</>
+			);
+		case 'pipeline':
+			return (
+				<>
+					<ChoiceField
+						label="Direction"
+						value={element.content.direction}
+						options={[['horizontal', 'Side by side'], ['vertical', 'Top to bottom']]}
+						onChange={(direction) => patch(element, { direction: direction as 'horizontal' | 'vertical' })}
+					/>
+					<ItemsField
+						noun="step"
+						items={element.content.items}
+						fields={[{ key: 'title', label: 'Title' }, { key: 'text', label: 'Text', kind: 'textarea' }]}
+						blank={{ title: '', text: '' }}
+						max={50}
+						onChange={(items) => patch(element, { items })}
+					/>
+				</>
+			);
+		case 'testimonials':
+			return (
+				<ItemsField
+					noun="testimonial"
+					items={element.content.items}
+					fields={[
+						{ key: 'quote', label: 'Quote', kind: 'textarea' },
+						{ key: 'name', label: 'Name' },
+						{ key: 'role', label: 'Role' },
+						{ key: 'imageUrl', label: 'Photo', kind: 'image' },
+					]}
+					blank={{ quote: '', name: '', role: '', imageUrl: '' }}
+					max={50}
+					onChange={(items) => patch(element, { items })}
+				/>
+			);
+		case 'image-collage':
+			return (
+				<ItemsField
+					noun="image"
+					items={element.content.items}
+					fields={[{ key: 'url', label: 'Image', kind: 'image' }, { key: 'alt', label: 'Description' }]}
+					blank={{ url: '', alt: '' }}
+					max={8}
+					onChange={(items) => patch(element, { items })}
+				/>
+			);
+		case 'table-of-contents':
+			return (
+				<>
+					<TextField label="Title" value={element.content.title} onChange={(title) => patch(element, { title })} />
+					<p className="text-sm text-muted-foreground">Lists the page&apos;s headings of level 2 and below.</p>
+				</>
+			);
 	}
 }

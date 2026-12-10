@@ -24,7 +24,7 @@ outside it still imports from it.
 <name>/
 ├── module.json     name, dependsOn, schemas, routes, pages
 ├── permissions.ts  default export: permission list (optional)
-├── menu.ts         default export: sidebar entries (optional)
+├── menu.ts         default export: sidebar entries (optional); `area: 'website'` puts one in the Website sidebar
 ├── widgets.ts      default export: dashboard blocks (optional)
 ├── home.tsx        default export: what the site shows at `/` (optional, one module only)
 ├── contracts.ts    Zod schemas and types shared by server and UI

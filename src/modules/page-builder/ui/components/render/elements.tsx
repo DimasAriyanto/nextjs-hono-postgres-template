@@ -1,0 +1,251 @@
+/** What each element looks like. No hooks, so it renders on the server and in the editor alike */
+import type { ReactNode } from 'react';
+import { sanitizeHtml } from '@/libs/sanitize-html';
+import { cn } from '@/libs/utils';
+import type { TPageDocument, TPageElement } from '@/modules/page-builder/contracts';
+import { videoSource } from '@/modules/page-builder/ui/video';
+import { ButtonLink, Card, GRID_COLUMNS, Picture } from './parts';
+
+const anchorId = (elementId: string) => `h-${elementId}`;
+
+const IMAGE_SHAPE_CLASSES = {
+	rounded: 'h-auto rounded-lg',
+	square: 'h-auto',
+	circle: 'aspect-square rounded-full object-cover',
+	hexagon: 'aspect-square object-cover [clip-path:polygon(25%_3%,75%_3%,100%_50%,75%_97%,25%_97%,0_50%)]',
+};
+
+export const ALIGNS = { left: 'text-left', center: 'text-center', right: 'text-right' };
+const JUSTIFY = { left: 'justify-start', center: 'justify-center', right: 'justify-end' };
+
+const RICH_TEXT =
+	'[&_a]:underline [&_h1]:mt-4 [&_h1]:mb-3 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mt-6 [&_h2]:mb-3 [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:mt-4 [&_h3]:mb-2 [&_h3]:text-lg [&_h3]:font-semibold [&_img]:my-4 [&_img]:rounded-md [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-3 [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:pl-5';
+
+const HEADINGS = {
+	1: 'text-3xl font-bold tracking-tight @2xl:text-5xl',
+	2: 'text-2xl font-bold tracking-tight @2xl:text-3xl',
+	3: 'text-xl font-semibold',
+	4: 'text-lg font-semibold',
+};
+
+/** `null` when the element has nothing to show yet */
+export function elementBody(element: TPageElement, document: TPageDocument): ReactNode {
+	const { align } = element.settings;
+
+	switch (element.type) {
+		case 'heading': {
+			const Tag = `h${element.content.level}` as 'h1' | 'h2' | 'h3' | 'h4';
+			return element.content.text ? (
+				<Tag id={anchorId(element.id)} className={cn('scroll-mt-20', HEADINGS[element.content.level as 1 | 2 | 3 | 4])}>
+					{element.content.text}
+				</Tag>
+			) : null;
+		}
+		case 'paragraph':
+			return element.content.text ? <p className="leading-relaxed whitespace-pre-line">{element.content.text}</p> : null;
+		case 'rich-text':
+			return element.content.html.replace(/<p[^>]*><\/p>/g, '') ? (
+				<div className={RICH_TEXT} dangerouslySetInnerHTML={{ __html: sanitizeHtml(element.content.html) }} />
+			) : null;
+		case 'image': {
+			const { url, alt, caption, link, shape = 'rounded' } = element.content;
+			if (!url) return null;
+			const image = <Picture src={url} alt={alt} className={cn('inline-block max-w-full', IMAGE_SHAPE_CLASSES[shape])} />;
+			return (
+				<figure>
+					{link ? <a href={link}>{image}</a> : image}
+					{caption && <figcaption className="mt-2 text-sm opacity-70">{caption}</figcaption>}
+				</figure>
+			);
+		}
+		case 'button': {
+			const { label, url, variant, newTab } = element.content;
+			if (!label) return null;
+			return (
+				<div className={cn('flex', JUSTIFY[align])}>
+					<ButtonLink label={label} url={url} variant={variant} newTab={newTab} />
+				</div>
+			);
+		}
+		case 'list': {
+			const items = element.content.items.filter((item) => item.trim());
+			if (!items.length) return null;
+			const Tag = element.content.ordered ? 'ol' : 'ul';
+			return (
+				<Tag className={cn('space-y-1 pl-5 text-left', element.content.ordered ? 'list-decimal' : 'list-disc', align !== 'left' && 'inline-block')}>
+					{items.map((item, index) => (
+						<li key={index}>{item}</li>
+					))}
+				</Tag>
+			);
+		}
+		case 'quote':
+			return element.content.text ? (
+				<blockquote className="border-l-4 border-current/30 pl-4 text-left">
+					<p className="text-lg italic whitespace-pre-line">{element.content.text}</p>
+					{element.content.author && <footer className="mt-2 text-sm opacity-70">— {element.content.author}</footer>}
+				</blockquote>
+			) : null;
+		case 'video': {
+			const source = videoSource(element.content.url);
+			if (!source) return null;
+			return source.kind === 'embed' ? (
+				<iframe
+					src={source.url}
+					title="Video"
+					loading="lazy"
+					allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+					allowFullScreen
+					className="aspect-video w-full rounded-lg"
+				/>
+			) : (
+				<video src={source.url} controls className="w-full rounded-lg" />
+			);
+		}
+		case 'accordion': {
+			const items = element.content.items.filter((item) => item.title.trim());
+			if (!items.length) return null;
+			return (
+				<div className="divide-y divide-current/15 rounded-lg border border-current/15 text-left">
+					{items.map((item, index) => (
+						// <details> keeps this working without any script
+						<details key={index} className="group px-4 py-3">
+							<summary className="cursor-pointer font-medium">{item.title}</summary>
+							<p className="mt-2 text-sm leading-relaxed whitespace-pre-line opacity-80">{item.text}</p>
+						</details>
+					))}
+				</div>
+			);
+		}
+		case 'badge':
+			return element.content.text ? (
+				<span className="inline-flex rounded-full border border-current/30 px-3 py-1 text-xs font-medium">{element.content.text}</span>
+			) : null;
+		case 'preformatted':
+			return element.content.text ? (
+				<pre className="overflow-x-auto rounded-lg border border-current/15 bg-current/5 p-4 text-left font-mono text-sm">{element.content.text}</pre>
+			) : null;
+		case 'table': {
+			const rows = element.content.rows.filter((row) => row.some((cell) => cell.trim()));
+			if (!rows.length) return null;
+			const head = element.content.header ? rows[0] : null;
+			return (
+				<div className="overflow-x-auto">
+					<table className="w-full border-collapse text-left text-sm">
+						{element.content.caption && <caption className="mb-2 text-left opacity-70">{element.content.caption}</caption>}
+						{head && (
+							<thead>
+								<tr>
+									{head.map((cell, index) => (
+										<th key={index} className="border border-current/15 bg-current/5 px-3 py-2 font-semibold">{cell}</th>
+									))}
+								</tr>
+							</thead>
+						)}
+						<tbody>
+							{rows.slice(head ? 1 : 0).map((row, rowIndex) => (
+								<tr key={rowIndex}>
+									{row.map((cell, index) => (
+										<td key={index} className="border border-current/15 px-3 py-2">{cell}</td>
+									))}
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			);
+		}
+		case 'info-grid': {
+			const entries = element.content.items.filter((item) => item.label.trim() || item.value.trim());
+			return entries.length ? (
+				<dl className={cn('grid grid-cols-1 gap-4', GRID_COLUMNS[element.content.columns])}>
+					{entries.map((item, index) => (
+						<div key={index} className="rounded-lg border border-current/15 p-4">
+							<dt className="text-sm opacity-70">{item.label}</dt>
+							<dd className="mt-1 text-xl font-semibold">{item.value}</dd>
+						</div>
+					))}
+				</dl>
+			) : null;
+		}
+		case 'card-grid': {
+			const cards = element.content.items.filter((item) => item.title.trim() || item.imageUrl);
+			return cards.length ? (
+				<div className={cn('grid grid-cols-1 gap-4', GRID_COLUMNS[element.content.columns])}>
+					{cards.map((item, index) => (
+						<Card key={index} {...item} />
+					))}
+				</div>
+			) : null;
+		}
+		case 'pipeline': {
+			const steps = element.content.items.filter((item) => item.title.trim());
+			const horizontal = element.content.direction === 'horizontal';
+			return steps.length ? (
+				<ol className={cn('flex flex-col gap-4 text-left', horizontal && '@2xl:flex-row')}>
+					{steps.map((step, index) => (
+						<li key={index} className={cn('flex flex-1 gap-3', horizontal && '@2xl:flex-col')}>
+							<span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-current/30 text-sm font-semibold">{index + 1}</span>
+							<div>
+								<p className="font-semibold">{step.title}</p>
+								{step.text && <p className="mt-1 text-sm whitespace-pre-line opacity-80">{step.text}</p>}
+							</div>
+						</li>
+					))}
+				</ol>
+			) : null;
+		}
+		case 'testimonials': {
+			const entries = element.content.items.filter((item) => item.quote.trim());
+			return entries.length ? (
+				<div className={cn('grid grid-cols-1 gap-4', GRID_COLUMNS[Math.min(entries.length, 3)])}>
+					{entries.map((item, index) => (
+						<figure key={index} className="flex flex-col gap-4 rounded-lg border border-current/15 p-5 text-left">
+							<blockquote className="flex-1 whitespace-pre-line">“{item.quote}”</blockquote>
+							<figcaption className="flex items-center gap-3">
+								{item.imageUrl && <Picture src={item.imageUrl} alt="" className="size-10 rounded-full object-cover" />}
+								<div className="text-sm">
+									<p className="font-semibold">{item.name}</p>
+									<p className="opacity-70">{item.role}</p>
+								</div>
+							</figcaption>
+						</figure>
+					))}
+				</div>
+			) : null;
+		}
+		case 'image-collage': {
+			const images = element.content.items.filter((item) => item.url);
+			return images.length ? (
+				<div className="grid grid-cols-2 gap-2">
+					{images.map((image, index) => (
+						// An odd one out takes the full width instead of leaving a hole
+						<Picture
+							key={index}
+							src={image.url}
+							alt={image.alt}
+							className={cn('aspect-4/3 h-full w-full rounded-lg object-cover', images.length % 2 === 1 && index === 0 && 'col-span-2 aspect-video')}
+						/>
+					))}
+				</div>
+			) : null;
+		}
+		case 'table-of-contents': {
+			const headings = document.sections
+				.flatMap((section) => section.columns.flatMap((column) => column.elements))
+				.flatMap((item) => (item.type === 'heading' && item.content.level > 1 && item.content.text ? [item] : []));
+			return headings.length ? (
+				<nav aria-label={element.content.title || 'Contents'} className="rounded-lg border border-current/15 p-4 text-left">
+					{element.content.title && <p className="mb-2 font-semibold">{element.content.title}</p>}
+					<ul className="space-y-1 text-sm">
+						{headings.map((item) => (
+							<li key={item.id} className={cn(item.content.level === 3 && 'pl-4', item.content.level === 4 && 'pl-8')}>
+								<a href={`#${anchorId(item.id)}`} className="hover:underline">{item.content.text}</a>
+							</li>
+						))}
+					</ul>
+				</nav>
+			) : null;
+		}
+	}
+}

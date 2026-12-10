@@ -1,5 +1,13 @@
 /** Pure edits on a page document. Every function returns a new document */
-import type { TElementType, TPageColumn, TPageDocument, TPageElement, TPageSection } from '@/modules/page-builder/contracts';
+import type {
+	TBlockType,
+	TElementType,
+	TPageBlock,
+	TPageColumn,
+	TPageDocument,
+	TPageElement,
+	TPageSection,
+} from '@/modules/page-builder/contracts';
 
 // crypto.randomUUID only exists on https and localhost
 const createId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -15,6 +23,23 @@ export const ELEMENT_LABELS: Record<TElementType, string> = {
 	video: 'Video',
 	accordion: 'Accordion',
 	badge: 'Badge',
+	preformatted: 'Preformatted',
+	table: 'Table',
+	'info-grid': 'Info grid',
+	'card-grid': 'Card grid',
+	pipeline: 'Pipeline',
+	testimonials: 'Testimonials',
+	'image-collage': 'Collage',
+	'table-of-contents': 'Contents',
+};
+
+export const BLOCK_LABELS: Record<TBlockType, string> = {
+	hero: 'Hero',
+	carousel: 'Carousel',
+	'card-carousel': 'Card carousel',
+	gallery: 'Gallery',
+	milestones: 'Milestones',
+	separator: 'Separator',
 };
 
 const DEFAULT_CONTENT: { [T in TElementType]: Extract<TPageElement, { type: T }>['content'] } = {
@@ -28,6 +53,49 @@ const DEFAULT_CONTENT: { [T in TElementType]: Extract<TPageElement, { type: T }>
 	video: { url: '' },
 	accordion: { items: [{ title: 'Question', text: 'Answer' }] },
 	badge: { text: 'Badge' },
+	preformatted: { text: 'Preformatted text' },
+	table: { rows: [['Column 1', 'Column 2'], ['Value', 'Value']], header: true, caption: '' },
+	'info-grid': { columns: 2, items: [{ label: 'Label', value: 'Value' }] },
+	'card-grid': { columns: 3, items: [{ imageUrl: '', title: 'Card title', text: 'Card text', linkUrl: '', linkLabel: '' }] },
+	pipeline: { direction: 'horizontal', items: [{ title: 'Step 1', text: '' }, { title: 'Step 2', text: '' }] },
+	testimonials: { items: [{ quote: 'What a customer said', name: 'Name', role: '', imageUrl: '' }] },
+	'image-collage': { items: [] },
+	'table-of-contents': { title: 'Contents' },
+};
+
+const DEFAULT_BLOCKS: { [T in TBlockType]: Extract<TPageBlock, { type: T }> } = {
+	hero: {
+		type: 'hero',
+		layout: 'center',
+		minHeight: 420,
+		eyebrow: '',
+		heading: 'Headline',
+		highlight: '',
+		description: 'Say what this page is about.',
+		primaryLabel: '',
+		primaryUrl: '',
+		secondaryLabel: '',
+		secondaryUrl: '',
+		imageUrl: '',
+		imageAlt: '',
+	},
+	carousel: {
+		type: 'carousel',
+		minHeight: 420,
+		autoplay: 0,
+		showArrows: true,
+		showDots: true,
+		items: [{ imageUrl: '', imageAlt: '', subtitle: '', title: 'First slide', text: '', linkLabel: '', linkUrl: '' }],
+	},
+	'card-carousel': {
+		type: 'card-carousel',
+		heading: '',
+		perView: 3,
+		items: [{ imageUrl: '', title: 'Card title', text: '', linkUrl: '', linkLabel: '' }],
+	},
+	gallery: { type: 'gallery', heading: '', layout: 'grid', columns: 3, aspect: 'square', showCaptions: false, lightbox: true, items: [] },
+	milestones: { type: 'milestones', heading: '', variant: 'timeline', items: [{ period: '2027', title: 'Milestone', text: '' }] },
+	separator: { type: 'separator', label: '', line: 'solid', align: 'center' },
 };
 
 export const createElement = (type: TElementType) =>
@@ -39,11 +107,26 @@ const createColumn = (desktop: number): TPageColumn => ({
 	elements: [],
 });
 
-export const createSection = (columns: number): TPageSection => ({
+/** Columns are given as a number of equal ones, or as their widths out of 12 */
+export const createSection = (columns: number | number[]): TPageSection => ({
 	id: createId(),
 	settings: { background: 'none', padding: 'md', width: 'contained' },
-	columns: Array.from({ length: columns }, () => createColumn(12 / columns)),
+	columns: (typeof columns === 'number' ? Array<number>(columns).fill(12 / columns) : columns).map(createColumn),
 });
+
+export function createBlockSection(type: TBlockType): TPageSection {
+	return {
+		id: createId(),
+		// These two run edge to edge
+		settings: {
+			background: 'none',
+			padding: type === 'carousel' || type === 'hero' ? 'none' : type === 'separator' ? 'sm' : 'md',
+			width: type === 'carousel' || type === 'hero' ? 'full' : 'contained',
+		},
+		block: structuredClone(DEFAULT_BLOCKS[type]),
+		columns: [],
+	};
+}
 
 export type TNode =
 	| { kind: 'section'; section: TPageSection; index: number; count: number }
@@ -162,3 +245,110 @@ export const updateElement = (document: TPageDocument, element: TPageElement): T
 		})),
 	})),
 });
+
+export const updateBlock = (document: TPageDocument, sectionId: string, block: TPageBlock) =>
+	updateSection(document, sectionId, (section) => ({ ...section, block }));
+
+// ---------- drag and drop ----------
+
+/** Something on the canvas, or a new node taken from the inspector */
+export type TDragSource = { id: string } | { element: TElementType } | { block: TBlockType } | { columns: number | number[] };
+
+export type TDrop = {
+	/** Node under the pointer, `null` for the empty space after the last section */
+	targetId: string | null;
+	/** Place after the target rather than before it */
+	after: boolean;
+};
+
+type TKind = TNode['kind'];
+
+export function sourceKind(document: TPageDocument, source: TDragSource): TKind | null {
+	if ('element' in source) return 'element';
+	if ('block' in source || 'columns' in source) return 'section';
+
+	return findNode(document, source.id)?.kind ?? null;
+}
+
+const insertAt = <T>(list: T[], index: number, item: T) => list.toSpliced(index, 0, item);
+
+/**
+ * Where a drop would land, or `null` if it cannot go there. Elements go beside elements or into
+ * columns, columns go beside columns, sections go beside sections.
+ */
+export function resolveDrop(document: TPageDocument, source: TDragSource, drop: TDrop) {
+	const kind = sourceKind(document, source);
+	const target = findNode(document, drop.targetId);
+	if (!kind || (drop.targetId && !target)) return null;
+	if ('id' in source && source.id === drop.targetId) return null;
+	const offset = drop.after ? 1 : 0;
+
+	if (kind === 'section') {
+		if (target && target.kind !== 'section') return null;
+
+		return { kind, index: target ? target.index + offset : document.sections.length };
+	}
+	if (!target) return null;
+
+	if (kind === 'element') {
+		if (target.kind === 'element') return { kind, columnId: target.column.id, index: target.index + offset, anchor: target.element.id };
+		if (target.kind === 'column') return { kind, columnId: target.column.id, index: target.column.elements.length, anchor: target.column.id };
+		return null;
+	}
+
+	if (target.kind === 'section' || !('id' in source)) return null;
+	const moving = findNode(document, source.id);
+	if (moving?.kind !== 'column' || target.section.block) return null;
+	if (moving.section.id !== target.section.id && (moving.count === 1 || target.section.columns.length >= 6)) return null;
+
+	return { kind, sectionId: target.section.id, index: target.section.columns.indexOf(target.column) + offset };
+}
+
+/** The document after the drop, and the node that was placed */
+export function dropNode(document: TPageDocument, source: TDragSource, drop: TDrop): { document: TPageDocument; id: string } | null {
+	const place = resolveDrop(document, source, drop);
+	if (!place) return null;
+	const moving = 'id' in source ? findNode(document, source.id) : null;
+
+	if (place.kind === 'section') {
+		const section =
+			moving?.kind === 'section'
+				? moving.section
+				: 'block' in source
+					? createBlockSection(source.block)
+					: createSection('columns' in source ? source.columns : 1);
+		// Taking the section out first shifts everything after it up by one
+		const index = moving && moving.index < place.index ? place.index - 1 : place.index;
+		const rest = document.sections.filter((item) => item.id !== section.id);
+
+		return { document: { sections: insertAt(rest, index, section) }, id: section.id };
+	}
+
+	if (place.kind === 'element') {
+		const element = moving?.kind === 'element' ? moving.element : createElement((source as { element: TElementType }).element);
+		const shift = moving?.kind === 'element' && moving.column.id === place.columnId && moving.index < place.index ? 1 : 0;
+		const without: TPageDocument = moving ? removeNode(document, element.id) : document;
+
+		return {
+			document: updateColumn(without, place.columnId, (column) => ({
+				...column,
+				elements: insertAt(column.elements, place.index - shift, element),
+			})),
+			id: element.id,
+		};
+	}
+
+	if (moving?.kind !== 'column') return null;
+	const shift = moving.section.id === place.sectionId && moving.index < place.index ? 1 : 0;
+	const without = {
+		sections: document.sections.map((section) => ({ ...section, columns: section.columns.filter((item) => item.id !== moving.column.id) })),
+	};
+
+	return {
+		document: updateSection(without, place.sectionId, (section) => ({
+			...section,
+			columns: insertAt(section.columns, place.index - shift, moving.column),
+		})),
+		id: moving.column.id,
+	};
+}
