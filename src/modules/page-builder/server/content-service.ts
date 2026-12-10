@@ -1,0 +1,219 @@
+import { ConflictError, NotFoundError } from '@/server/errors';
+import { getStorage } from '@/server/utils/storage';
+import { DEFAULT_CONTENT_LOCALE } from '@/i18n/config';
+import { blankToNull } from '@/libs/string';
+import {
+	type TContentStatus,
+	type TCreateAssetRequest,
+	type TCreateCategoryRequest,
+	type TCreateCollectionRequest,
+	type TFolderRequest,
+	type TUpdateAssetRequest,
+	type TUpdateCategoryRequest,
+	type TUpdateCollectionRequest,
+	baseSlugSchema,
+} from '../contracts';
+import { toPublicCollection } from './blocks';
+import { categoryRepository, collectionRepository, mediaRepository } from './content-repository';
+import { resolveSlug } from './service';
+
+// ---------- categories ----------
+
+/** A category may not sit under itself or under one of its own children */
+async function assertParent(parentId: string | null | undefined, locale: string, ownId?: string) {
+	let current = parentId;
+
+	while (current) {
+		if (current === ownId) throw new ConflictError('A category cannot be placed under itself');
+		const parent = await categoryRepository.findById(current);
+		if (!parent || parent.locale !== locale) throw new ConflictError('Choose a parent of the same language');
+		current = parent.parent_id;
+	}
+}
+
+async function findCategory(id: string) {
+	const category = await categoryRepository.findById(id);
+	if (!category) throw new NotFoundError('Category');
+
+	return category;
+}
+
+async function assertCategorySlug(locale: string, slug: string, excludeId?: string) {
+	const existing = await categoryRepository.findBySlug(locale, slug);
+	if (existing && existing.id !== excludeId) throw new ConflictError('Another category already uses this address');
+}
+
+export const categoryService = {
+	getAll: (filter: { locale?: string; search?: string }) => categoryRepository.findAll(filter),
+
+	async create(data: TCreateCategoryRequest & { created_by?: string }) {
+		const slug = data.slug || resolveSlug(undefined, data.name, baseSlugSchema);
+		await assertCategorySlug(data.locale, slug);
+		await assertParent(data.parent_id, data.locale);
+
+		return categoryRepository.create({ ...data, slug, description: blankToNull(data.description), updated_by: data.created_by });
+	},
+
+	async update(id: string, data: TUpdateCategoryRequest & { updated_by?: string }) {
+		const current = await findCategory(id);
+		const locale = data.locale ?? current.locale;
+		const slug = data.slug === undefined ? current.slug : data.slug || resolveSlug(undefined, data.name ?? current.name, baseSlugSchema);
+		await assertCategorySlug(locale, slug, id);
+		await assertParent(data.parent_id === undefined ? current.parent_id : data.parent_id, locale, id);
+
+		return categoryRepository.update(id, {
+			...data,
+			slug,
+			description: data.description === undefined ? undefined : blankToNull(data.description),
+		});
+	},
+
+	/** Its posts and subcategories stay, without a category */
+	async remove(id: string) {
+		await findCategory(id);
+		await categoryRepository.delete(id);
+	},
+};
+
+// ---------- gallery albums and download collections ----------
+
+type TKind = 'album' | 'download';
+
+class CollectionService {
+	constructor(
+		private readonly kind: TKind,
+		private readonly noun: string,
+	) {}
+
+	async getAll({ page = 1, limit = 10, search, status }: { page?: number; limit?: number; search?: string; status?: TContentStatus }) {
+		const filter = { kind: this.kind, search, status };
+		const [rows, total] = await Promise.all([collectionRepository.findAll({ ...filter, page, limit }), collectionRepository.count(filter)]);
+
+		return { data: rows, meta: { page, limit, total, pages: Math.ceil(total / limit) } };
+	}
+
+	async getById(id: string) {
+		const row = await collectionRepository.findById(this.kind, id);
+		if (!row) throw new NotFoundError(this.noun);
+
+		return row;
+	}
+
+	async create(data: TCreateCollectionRequest & { created_by?: string }) {
+		const slug = data.slug || resolveSlug(undefined, data.title, baseSlugSchema);
+		await this.assertSlug(data.locale, slug);
+
+		return collectionRepository.create({ ...data, kind: this.kind, slug, ...this.optional(data), updated_by: data.created_by });
+	}
+
+	async update(id: string, data: TUpdateCollectionRequest & { updated_by?: string }) {
+		const current = await this.getById(id);
+		const locale = data.locale ?? current.locale;
+		const slug = data.slug === undefined ? current.slug : data.slug || resolveSlug(undefined, data.title ?? current.title, baseSlugSchema);
+		await this.assertSlug(locale, slug, id);
+
+		return collectionRepository.update(id, { ...data, slug, ...this.optional(data) });
+	}
+
+	async remove(id: string) {
+		await this.getById(id);
+		await collectionRepository.delete(id);
+	}
+
+	async getPublicList(locale: string = DEFAULT_CONTENT_LOCALE) {
+		const rows = await collectionRepository.findAll({ kind: this.kind, status: 'published', locale, page: 1, limit: 60 });
+
+		return rows.map(toPublicCollection);
+	}
+
+	async getPublic(slug: string, locale?: string) {
+		const rows = await collectionRepository.findAll({ kind: this.kind, status: 'published', slug, page: 1, limit: 10 });
+		const found = rows.find((row) => row.locale === locale) ?? rows.find((row) => row.locale === DEFAULT_CONTENT_LOCALE) ?? rows[0];
+
+		return found ? toPublicCollection(found) : null;
+	}
+
+	/** Blank optional inputs are stored as nothing; absent ones are left alone */
+	private optional(data: TUpdateCollectionRequest) {
+		const keep = (value: string | null | undefined) => (value === undefined ? undefined : blankToNull(value));
+
+		return {
+			subtitle: keep(data.subtitle),
+			description: keep(data.description),
+			location: keep(data.location),
+			activity_date: keep(data.activity_date),
+		};
+	}
+
+	private async assertSlug(locale: string, slug: string, excludeId?: string) {
+		const [existing] = await collectionRepository.findAll({ kind: this.kind, locale, slug, page: 1, limit: 1 });
+		if (existing && existing.id !== excludeId) throw new ConflictError(`Another ${this.noun.toLowerCase()} already uses this address`);
+	}
+}
+
+export const albumService = new CollectionService('album', 'Album');
+export const downloadService = new CollectionService('download', 'Download collection');
+
+// ---------- media library ----------
+
+async function findFolder(id: string) {
+	const folder = await mediaRepository.findFolder(id);
+	if (!folder) throw new NotFoundError('Folder');
+
+	return folder;
+}
+
+async function findAsset(id: string) {
+	const asset = await mediaRepository.findAsset(id);
+	if (!asset) throw new NotFoundError('File');
+
+	return asset;
+}
+
+export const mediaService = {
+	folders: () => mediaRepository.folders(),
+
+	async createFolder(data: TFolderRequest & { created_by?: string }) {
+		if (data.parent_id) await findFolder(data.parent_id);
+
+		return mediaRepository.createFolder({ ...data, updated_by: data.created_by });
+	},
+
+	async renameFolder(id: string, name: string) {
+		await findFolder(id);
+
+		return mediaRepository.renameFolder(id, name);
+	},
+
+	async removeFolder(id: string) {
+		await findFolder(id);
+		if (!(await mediaRepository.folderIsEmpty(id))) throw new ConflictError('Empty the folder before deleting it');
+		await mediaRepository.deleteFolder(id);
+	},
+
+	assets: mediaRepository.assets,
+
+	async createAsset(data: TCreateAssetRequest & { created_by?: string }) {
+		if (data.folder_id) await findFolder(data.folder_id);
+
+		return mediaRepository.createAsset({ ...data, alt_text: blankToNull(data.alt_text), updated_by: data.created_by });
+	},
+
+	async updateAsset(id: string, data: TUpdateAssetRequest) {
+		await findAsset(id);
+		if (data.folder_id) await findFolder(data.folder_id);
+
+		return mediaRepository.updateAsset(id, { ...data, alt_text: data.alt_text === undefined ? undefined : blankToNull(data.alt_text) });
+	},
+
+	async removeAsset(id: string) {
+		const asset = await findAsset(id);
+
+		try {
+			await getStorage().delete(asset.path);
+		} catch {
+			// The file may be gone already; the record should still go
+		}
+		await mediaRepository.deleteAsset(id);
+	},
+};

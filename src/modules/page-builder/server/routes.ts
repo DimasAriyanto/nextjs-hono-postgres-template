@@ -1,20 +1,87 @@
 import { Hono } from 'hono';
-import { pagesController } from './controller';
+import { albumsController, categoriesController, downloadsController, mediaController, pagesController, postsController } from './controller';
 import { auth } from '@/server/http/middlewares/auth';
 import { checkPermission } from '@/server/http/middlewares/permission';
-import { createPageRequest, pageIdParam, publicPageQuery, savePageDocumentRequest, updatePageRequest } from './validator';
+import {
+	blockDataRequest,
+	createAssetRequest,
+	createCategoryRequest,
+	createCollectionRequest,
+	createPageRequest,
+	createPostRequest,
+	folderRequest,
+	pageIdParam,
+	publicListQuery,
+	publicPageQuery,
+	savePageDocumentRequest,
+	updateAssetRequest,
+	updateCategoryRequest,
+	updateCollectionRequest,
+	updatePageRequest,
+	updatePostRequest,
+} from './validator';
 
-const requireView = checkPermission('menu.page.view');
-const requireManage = checkPermission('menu.page.manage');
+const page = { view: checkPermission('menu.page.view'), manage: checkPermission('menu.page.manage') };
+const post = { view: checkPermission('menu.post.view'), manage: checkPermission('menu.post.manage') };
+const album = { view: checkPermission('menu.album.view'), manage: checkPermission('menu.album.manage') };
+const download = { view: checkPermission('menu.download.view'), manage: checkPermission('menu.download.manage') };
+const media = { view: checkPermission('menu.media.view'), manage: checkPermission('menu.media.manage') };
 
 export const pagesRoutes = new Hono()
 	.get('/public/home', publicPageQuery, pagesController.publicHome)
 	.get('/public/slug/:slug', publicPageQuery, pagesController.publicShow)
-	.get('/', auth, requireView, pagesController.index)
-	.get('/:id', auth, requireView, pageIdParam, pagesController.show)
-	.post('/', auth, requireManage, createPageRequest, pagesController.create)
-	.put('/:id', auth, requireManage, pageIdParam, updatePageRequest, pagesController.update)
-	.put('/:id/document', auth, requireManage, pageIdParam, savePageDocumentRequest, pagesController.saveDocument)
-	.post('/:id/publish', auth, requireManage, pageIdParam, pagesController.publish)
-	.post('/:id/unpublish', auth, requireManage, pageIdParam, pagesController.unpublish)
-	.delete('/:id', auth, requireManage, pageIdParam, pagesController.delete);
+	.post('/blocks', auth, page.view, blockDataRequest, pagesController.blocks)
+	.get('/', auth, page.view, pagesController.index)
+	.get('/:id', auth, page.view, pageIdParam, pagesController.show)
+	.post('/', auth, page.manage, createPageRequest, pagesController.create)
+	.put('/:id', auth, page.manage, pageIdParam, updatePageRequest, pagesController.update)
+	.put('/:id/document', auth, page.manage, pageIdParam, savePageDocumentRequest, pagesController.saveDocument)
+	.post('/:id/publish', auth, page.manage, pageIdParam, pagesController.publish)
+	.post('/:id/unpublish', auth, page.manage, pageIdParam, pagesController.unpublish)
+	.delete('/:id', auth, page.manage, pageIdParam, pagesController.delete);
+
+export const postsRoutes = new Hono()
+	.get('/public', publicListQuery, postsController.publicList)
+	.get('/public/slug/:slug', publicPageQuery, postsController.publicShow)
+	.get('/', auth, post.view, postsController.index)
+	.get('/:id', auth, post.view, pageIdParam, postsController.show)
+	.post('/', auth, post.manage, createPostRequest, postsController.create)
+	.put('/:id', auth, post.manage, pageIdParam, updatePostRequest, postsController.update)
+	.put('/:id/document', auth, post.manage, pageIdParam, savePageDocumentRequest, postsController.saveDocument)
+	.post('/:id/publish', auth, post.manage, pageIdParam, postsController.publish)
+	.post('/:id/unpublish', auth, post.manage, pageIdParam, postsController.unpublish)
+	.delete('/:id', auth, post.manage, pageIdParam, postsController.delete);
+
+export const categoriesRoutes = new Hono()
+	.get('/', auth, post.view, categoriesController.index)
+	.post('/', auth, post.manage, createCategoryRequest, categoriesController.create)
+	.put('/:id', auth, post.manage, pageIdParam, updateCategoryRequest, categoriesController.update)
+	.delete('/:id', auth, post.manage, pageIdParam, categoriesController.delete);
+
+export const albumsRoutes = new Hono()
+	.get('/public', publicListQuery, albumsController.publicList)
+	.get('/public/slug/:slug', publicPageQuery, albumsController.publicShow)
+	.get('/', auth, album.view, albumsController.index)
+	.get('/:id', auth, album.view, pageIdParam, albumsController.show)
+	.post('/', auth, album.manage, createCollectionRequest, albumsController.create)
+	.put('/:id', auth, album.manage, pageIdParam, updateCollectionRequest, albumsController.update)
+	.delete('/:id', auth, album.manage, pageIdParam, albumsController.delete);
+
+export const downloadsRoutes = new Hono()
+	.get('/public', publicListQuery, downloadsController.publicList)
+	.get('/public/slug/:slug', publicPageQuery, downloadsController.publicShow)
+	.get('/', auth, download.view, downloadsController.index)
+	.get('/:id', auth, download.view, pageIdParam, downloadsController.show)
+	.post('/', auth, download.manage, createCollectionRequest, downloadsController.create)
+	.put('/:id', auth, download.manage, pageIdParam, updateCollectionRequest, downloadsController.update)
+	.delete('/:id', auth, download.manage, pageIdParam, downloadsController.delete);
+
+export const mediaRoutes = new Hono()
+	.get('/', auth, media.view, mediaController.index)
+	.get('/folders', auth, media.view, mediaController.folders)
+	.post('/folders', auth, media.manage, folderRequest, mediaController.createFolder)
+	.put('/folders/:id', auth, media.manage, pageIdParam, folderRequest, mediaController.renameFolder)
+	.delete('/folders/:id', auth, media.manage, pageIdParam, mediaController.deleteFolder)
+	.post('/', auth, media.manage, createAssetRequest, mediaController.create)
+	.put('/:id', auth, media.manage, pageIdParam, updateAssetRequest, mediaController.update)
+	.delete('/:id', auth, media.manage, pageIdParam, mediaController.delete);

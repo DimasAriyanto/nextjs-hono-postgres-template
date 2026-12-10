@@ -27,6 +27,9 @@ function IconButton({ label, children, ...props }: React.ComponentProps<typeof B
 
 interface ToolbarProps {
 	title: string;
+	/** The list this entry belongs to, e.g. "Pages" */
+	section: string;
+	noun: string;
 	viewport: TViewport;
 	onViewport: (viewport: TViewport) => void;
 	dirty: boolean;
@@ -58,7 +61,7 @@ export function EditorToolbar(props: ToolbarProps) {
 			<Button variant="outline" size="sm" className="size-8 p-0 md:hidden" onClick={props.onOpenPanel} aria-label="Components">
 				<Plus className="size-4" />
 			</Button>
-			<IconButton label="Back to pages" onClick={props.onBack}>
+			<IconButton label={`Back to ${props.section.toLowerCase()}`} onClick={props.onBack}>
 				<FileText className="size-4" />
 			</IconButton>
 			<Divider />
@@ -68,7 +71,7 @@ export function EditorToolbar(props: ToolbarProps) {
 					<span aria-hidden>›</span>
 					<span>Website &amp; Content</span>
 					<span aria-hidden>›</span>
-					<button type="button" className="hover:text-foreground" onClick={props.onBack}>Pages</button>
+					<button type="button" className="hover:text-foreground" onClick={props.onBack}>{props.section}</button>
 					<span aria-hidden>›</span>
 				</span>
 				<h1 className="text-foreground truncate font-medium">{props.title}</h1>
@@ -108,7 +111,7 @@ export function EditorToolbar(props: ToolbarProps) {
 						</Button>
 					}
 				/>
-				<IconButton label="Page settings" title={dirty ? 'Save the draft first' : 'Page settings'} onClick={props.onSettings} disabled={dirty}>
+				<IconButton label={`${props.noun} settings`} title={dirty ? 'Save the draft first' : `${props.noun} settings`} onClick={props.onSettings} disabled={dirty}>
 					<Settings2 className="size-4" />
 				</IconButton>
 				<Button variant="outline" size="sm" onClick={props.onSave} disabled={!dirty || busy}>

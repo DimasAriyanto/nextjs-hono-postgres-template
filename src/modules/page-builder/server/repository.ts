@@ -1,25 +1,46 @@
-import { and, count, desc, eq, ilike, ne, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, lte, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/server/databases/client';
-import { PagesTable, PageVersionsTable, type TInsertPage } from './schema';
+import type { TContentStatus, TEntryType } from '../contracts';
+import { CategoriesTable, PagesTable, PageVersionsTable, type TInsertPage } from './schema';
 
 type TExecutor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-function buildFilter(search?: string) {
-	if (!search) return undefined;
+export type TEntryFilter = { type?: TEntryType; search?: string; status?: TContentStatus; category_id?: string };
 
+function buildFilter({ type, search, status, category_id }: TEntryFilter) {
 	const keyword = `%${search}%`;
-	return or(ilike(PagesTable.title, keyword), ilike(PagesTable.slug, keyword));
+
+	return and(
+		type ? eq(PagesTable.type, type) : undefined,
+		search ? or(ilike(PagesTable.title, keyword), ilike(PagesTable.slug, keyword)) : undefined,
+		status ? eq(PagesTable.status, status) : undefined,
+		category_id ? eq(PagesTable.category_id, category_id) : undefined,
+	);
 }
+
+/** Published, and for posts, not scheduled for later */
+const isLive = (type: TEntryType) =>
+	and(
+		eq(PagesTable.type, type),
+		eq(PagesTable.status, 'published'),
+		type === 'post' ? lte(PagesTable.published_at, new Date().toISOString()) : undefined,
+	);
+
+const publishedVersion = and(eq(PageVersionsTable.page_id, PagesTable.id), eq(PageVersionsTable.version, PagesTable.published_version));
 
 export const pageRepository = {
 	/** Without the document, which can be large */
-	async findAll({ page, limit, search }: { page: number; limit: number; search?: string }) {
+	async findAll({ page, limit, ...filter }: TEntryFilter & { page: number; limit: number }) {
 		return db
 			.select({
 				id: PagesTable.id,
+				type: PagesTable.type,
 				locale: PagesTable.locale,
 				title: PagesTable.title,
 				slug: PagesTable.slug,
+				category_id: PagesTable.category_id,
+				category_name: CategoriesTable.name,
+				cover_url: PagesTable.cover_url,
 				is_home: PagesTable.is_home,
 				status: PagesTable.status,
 				seo_description: PagesTable.seo_description,
@@ -27,14 +48,15 @@ export const pageRepository = {
 				updated_at: PagesTable.updated_at,
 			})
 			.from(PagesTable)
-			.where(buildFilter(search))
+			.leftJoin(CategoriesTable, eq(CategoriesTable.id, PagesTable.category_id))
+			.where(buildFilter(filter))
 			.orderBy(desc(PagesTable.is_home), desc(PagesTable.updated_at))
 			.limit(limit)
 			.offset((page - 1) * limit);
 	},
 
-	async count(search?: string) {
-		const [result] = await db.select({ total: count() }).from(PagesTable).where(buildFilter(search));
+	async count(filter: TEntryFilter = {}) {
+		const [result] = await db.select({ total: count() }).from(PagesTable).where(buildFilter(filter));
 
 		return result.total;
 	},
@@ -52,11 +74,11 @@ export const pageRepository = {
 		return page;
 	},
 
-	async findBySlug(locale: string, slug: string) {
+	async findBySlug(type: TEntryType, locale: string, slug: string) {
 		const [page] = await db
 			.select({ id: PagesTable.id })
 			.from(PagesTable)
-			.where(and(eq(PagesTable.locale, locale), eq(PagesTable.slug, slug)))
+			.where(and(eq(PagesTable.type, type), eq(PagesTable.locale, locale), eq(PagesTable.slug, slug)))
 			.limit(1);
 
 		return page;
@@ -114,9 +136,10 @@ export const pageRepository = {
 	},
 
 	/** The published copy of the home page or of a slug, in every language that has one */
-	async findPublished(target: { slug: string } | { home: true }) {
+	async findPublished(type: TEntryType, target: { slug: string } | { home: true }) {
 		return db
 			.select({
+				id: PagesTable.id,
 				title: PageVersionsTable.title,
 				seo_description: PageVersionsTable.seo_description,
 				document: PageVersionsTable.document,
@@ -124,13 +147,48 @@ export const pageRepository = {
 				locale: PagesTable.locale,
 				is_home: PagesTable.is_home,
 				published_at: PagesTable.published_at,
+				cover_url: PagesTable.cover_url,
+				category_id: PagesTable.category_id,
+				category_name: CategoriesTable.name,
+				category_slug: CategoriesTable.slug,
 			})
 			.from(PagesTable)
-			.innerJoin(
-				PageVersionsTable,
-				and(eq(PageVersionsTable.page_id, PagesTable.id), eq(PageVersionsTable.version, PagesTable.published_version)),
-			)
-			.where(and(eq(PagesTable.status, 'published'), 'slug' in target ? eq(PagesTable.slug, target.slug) : eq(PagesTable.is_home, true)))
+			.innerJoin(PageVersionsTable, publishedVersion)
+			.leftJoin(CategoriesTable, eq(CategoriesTable.id, PagesTable.category_id))
+			.where(and(isLive(type), 'slug' in target ? eq(PagesTable.slug, target.slug) : eq(PagesTable.is_home, true)))
 			.orderBy(PagesTable.locale);
+	},
+
+	/** Newest first, as visitors see them */
+	async findPublishedPosts({ locale, category_id, excludeId, limit, offset = 0 }: { locale: string; category_id?: string; excludeId?: string; limit: number; offset?: number }) {
+		const filter = and(
+			isLive('post'),
+			eq(PagesTable.locale, locale),
+			category_id ? eq(PagesTable.category_id, category_id) : undefined,
+			excludeId ? ne(PagesTable.id, excludeId) : undefined,
+		);
+		const [rows, [{ total }]] = await Promise.all([
+			db
+				.select({
+					title: PageVersionsTable.title,
+					seo_description: PageVersionsTable.seo_description,
+					slug: PagesTable.slug,
+					locale: PagesTable.locale,
+					cover_url: PagesTable.cover_url,
+					published_at: PagesTable.published_at,
+					category_name: CategoriesTable.name,
+					category_slug: CategoriesTable.slug,
+				})
+				.from(PagesTable)
+				.innerJoin(PageVersionsTable, publishedVersion)
+				.leftJoin(CategoriesTable, eq(CategoriesTable.id, PagesTable.category_id))
+				.where(filter)
+				.orderBy(desc(PagesTable.published_at))
+				.limit(limit)
+				.offset(offset),
+			db.select({ total: count() }).from(PagesTable).where(filter),
+		]);
+
+		return { rows, total };
 	},
 };

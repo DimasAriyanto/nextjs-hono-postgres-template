@@ -1,0 +1,51 @@
+/** Fills in the blocks that show content kept elsewhere */
+import type { TBlockData, TPageDocument, TPostCard, TPublicCollection } from '../contracts';
+import { collectionRepository } from './content-repository';
+import { pageRepository } from './repository';
+import type { CollectionsTable } from './schema';
+
+type TPostRow = Awaited<ReturnType<typeof pageRepository.findPublishedPosts>>['rows'][number];
+
+export const toPostCard = ({ category_name, category_slug, ...post }: TPostRow): TPostCard => ({
+	...post,
+	category: category_name && category_slug ? { name: category_name, slug: category_slug } : null,
+});
+
+export const toPublicCollection = (row: typeof CollectionsTable.$inferSelect): TPublicCollection => ({
+	id: row.id,
+	locale: row.locale,
+	title: row.title,
+	slug: row.slug,
+	subtitle: row.subtitle,
+	description: row.description,
+	activity_date: row.activity_date,
+	location: row.location,
+	items: row.items,
+});
+
+const isId = (value: string) => /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
+
+/** Only published content, whoever asks: the editor shows what visitors will get */
+export async function resolveBlocks(document: TPageDocument, locale: string): Promise<TBlockData> {
+	const data: TBlockData = {};
+
+	await Promise.all(
+		document.sections.map(async ({ id, block }) => {
+			if (block?.type === 'latest-posts') {
+				const category_id = isId(block.category_id) ? block.category_id : undefined;
+				const { rows } = await pageRepository.findPublishedPosts({ locale, category_id, limit: block.limit });
+				data[id] = { posts: rows.map(toPostCard) };
+				return;
+			}
+
+			const kind = block?.type === 'album' ? 'album' : block?.type === 'downloads' ? 'download' : null;
+			const collectionId = block?.type === 'album' ? block.album_id : block?.type === 'downloads' ? block.collection_id : '';
+			if (!kind || !isId(collectionId)) return;
+
+			const row = await collectionRepository.findById(kind, collectionId);
+			if (row?.status === 'published') data[id] = { collection: toPublicCollection(row) };
+		}),
+	);
+
+	return data;
+}

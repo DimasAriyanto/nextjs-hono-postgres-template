@@ -61,7 +61,7 @@ export const createPageColumns = ({ onSettings, onUnpublish, onDelete, canManage
 	{
 		accessorKey: 'updated_at',
 		header: ({ column }) => <DataTableColumnHeader column={column} title="Updated" />,
-		cell: ({ row }) => <span className="text-sm whitespace-nowrap">{dayjs(row.original.updated_at).format('DD MMM YYYY')}</span>,
+		cell: ({ row }) => <span className="text-sm whitespace-nowrap">{dayjs.utc(row.original.updated_at).local().format('DD MMM YYYY')}</span>,
 	},
 	{
 		id: 'actions',

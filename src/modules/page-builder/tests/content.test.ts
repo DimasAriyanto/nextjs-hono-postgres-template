@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createBlockSection } from '@/modules/page-builder/ui/document';
+import type { TPageSection } from '@/modules/page-builder/contracts';
+import { call, createUser, fails, ok } from '../../../../tests/helpers';
+
+const heading = (text: string) => ({
+	id: `s-${Math.random()}`,
+	settings: { background: 'none', padding: 'md', width: 'contained' },
+	columns: [
+		{
+			id: `c-${Math.random()}`,
+			width: { desktop: 12, tablet: 12, mobile: 12 },
+			elements: [{ id: `e-${Math.random()}`, type: 'heading', settings: { align: 'left' }, content: { text, level: 1 } }],
+		},
+	],
+});
+const category = (name: string, extra: object = {}) => ok('POST', '/post-categories', { name, locale: 'id', is_active: true, ...extra });
+const post = (title: string, category_id: string, extra: object = {}) =>
+	ok('POST', '/posts', { title, category_id, locale: 'id', seo_description: `Tentang ${title}`, ...extra });
+const write = (entry: { id: string; revision: number }, ...sections: unknown[]) =>
+	ok('PUT', `/posts/${entry.id}/document`, { revision: entry.revision, document: { sections } });
+const publish = async (entry: { id: string; revision: number }) => {
+	await write(entry, heading('Isi'));
+	return ok('POST', `/posts/${entry.id}/publish`);
+};
+const publicTitles = async (query = '') =>
+	(await call('GET', `/posts/public?locale=id${query}`)).data.posts.map((item: { title: string }) => item.title);
+const picture = { url: '/uploads/media/a.jpg', name: 'Foto', caption: '', mime_type: 'image/jpeg', size: 10 };
+
+test('a post is listed only once published, and not before its date', async () => {
+	const news = await category('Berita');
+	const first = await post('Kabar Pertama', news.id);
+	assert.deepEqual([first.type, first.status, first.slug], ['post', 'draft', 'kabar-pertama']);
+	assert.deepEqual(await publicTitles(), []);
+
+	await publish(first);
+	assert.deepEqual(await publicTitles(), ['Kabar Pertama']);
+
+	const later = await post('Kabar Besok', news.id, { published_at: new Date(Date.now() + 86_400_000).toISOString() });
+	await publish(later);
+	assert.deepEqual(await publicTitles(), ['Kabar Pertama']);
+	assert.equal((await call('GET', '/posts/public/slug/kabar-besok')).status, 404);
+
+	await ok('PUT', `/posts/${first.id}`, { status: 'archived' });
+	assert.deepEqual(await publicTitles(), []);
+	await ok('PUT', `/posts/${first.id}`, { status: 'published' });
+	assert.deepEqual(await publicTitles(), ['Kabar Pertama']);
+});
+
+test('the post page carries its category and related posts', async () => {
+	const [news] = await ok('GET', '/post-categories?search=berita');
+	const other = await category('Prestasi');
+	await publish(await post('Kabar Kedua', news.id));
+	await publish(await post('Juara', other.id));
+
+	const found = (await ok('GET', '/posts/public/slug/kabar-kedua')) as { category: { slug: string }; related: { title: string }[] };
+	assert.equal(found.category.slug, 'berita');
+	assert.deepEqual(found.related.map((item) => item.title), ['Kabar Pertama']);
+	assert.deepEqual(await publicTitles('&category=prestasi'), ['Juara']);
+	assert.deepEqual(await publicTitles('&category=tidak-ada'), []);
+});
+
+test('pages and posts do not share addresses or lists', async () => {
+	const [news] = await ok('GET', '/post-categories?search=berita');
+	await ok('POST', '/pages', { title: 'Agenda', locale: 'id', is_home: false });
+	const entry = await post('Agenda', news.id);
+	// An address the app uses at the top of the site is free under /posts
+	await post('Login', news.id);
+
+	assert.equal((await call('GET', `/pages/${entry.id}`)).status, 404);
+	const pages = await ok('GET', '/pages?limit=50');
+	assert.ok(pages.every((item: { type: string }) => item.type === 'page'));
+	await fails('POST', '/posts', { title: 'Agenda', category_id: news.id, locale: 'id', seo_description: 'x' }, 400, /already uses/);
+});
+
+test('categories nest within one language, without loops', async () => {
+	const parent = await category('Akademik');
+	const child = await category('Lomba', { parent_id: parent.id });
+	await fails('PUT', `/post-categories/${parent.id}`, { parent_id: child.id }, 400, /under itself/);
+	await fails('POST', '/post-categories', { name: 'News', locale: 'en', is_active: true, parent_id: parent.id }, 400, /same language/);
+	await fails('POST', '/posts', { title: 'Salah', category_id: parent.id, locale: 'en', seo_description: 'x' }, 400, /same language/);
+
+	const entry = await post('Lomba Cerdas', child.id);
+	await ok('DELETE', `/post-categories/${child.id}`);
+	assert.equal((await ok('GET', `/posts/${entry.id}`)).category_id, null);
+});
+
+test('albums and download lists show once published', async () => {
+	const album = await ok('POST', '/albums', { title: 'Wisuda', locale: 'id', status: 'draft', items: [picture], activity_date: '' });
+	assert.equal(album.slug, 'wisuda');
+	assert.equal((await call('GET', '/albums/public/slug/wisuda')).status, 404);
+
+	await ok('PUT', `/albums/${album.id}`, { status: 'published', activity_date: '2026-05-01' });
+	assert.equal((await ok('GET', '/albums/public/slug/wisuda')).items.length, 1);
+	assert.deepEqual((await ok('GET', '/albums/public?locale=id')).map((item: { slug: string }) => item.slug), ['wisuda']);
+
+	// The two kinds are kept apart
+	assert.deepEqual(await ok('GET', '/download-collections'), []);
+	await ok('POST', '/download-collections', { title: 'Wisuda', locale: 'id', status: 'published', items: [] });
+	assert.equal((await call('GET', `/download-collections/${album.id}`)).status, 404);
+	await fails('POST', '/albums', { title: 'Wisuda', locale: 'id', status: 'draft', items: [] }, 400, /already uses/);
+	await fails('POST', '/albums', { title: 'Jahat', locale: 'id', status: 'draft', items: [{ ...picture, url: 'javascript:alert(1)' }] }, 400, /./);
+});
+
+test('blocks list the published content they point at', async () => {
+	const [album] = await ok('GET', '/albums?search=wisuda');
+	const latest = createBlockSection('latest-posts');
+	const gallery = createBlockSection('album') as TPageSection & { block: { album_id: string } };
+	gallery.block.album_id = album.id;
+
+	const data = await ok('POST', '/pages/blocks', { locale: 'id', document: { sections: [latest, gallery] } });
+	assert.ok(data[latest.id].posts.length > 0);
+	assert.equal(data[gallery.id].collection.slug, 'wisuda');
+
+	let home = await ok('POST', '/pages', { title: 'Depan', locale: 'id', is_home: true });
+	home = await ok('PUT', `/pages/${home.id}/document`, { revision: home.revision, document: { sections: [latest, gallery] } });
+	await ok('POST', `/pages/${home.id}/publish`);
+	const shown = (await call('GET', '/pages/public/home?locale=id')).data;
+	assert.equal(shown.blocks[gallery.id].collection.slug, 'wisuda');
+});
+
+test('the media library records files and keeps folders that still hold some', async () => {
+	const folder = await ok('POST', '/media/folders', { name: 'Kegiatan' });
+	const file = { folder_id: folder.id, name: 'a.jpg', url: '/uploads/media/a.jpg', path: 'media/a.jpg', mime_type: 'image/jpeg', size: 10 };
+	await fails('POST', '/media', { ...file, path: 'avatar/a.jpg' }, 400, /./);
+	await fails('POST', '/media', { ...file, path: 'media/../a.jpg' }, 400, /./);
+	const asset = await ok('POST', '/media', file);
+
+	await fails('DELETE', `/media/folders/${folder.id}`, undefined, 400, /Empty the folder/);
+	await ok('DELETE', `/media/${asset.id}`);
+	await ok('DELETE', `/media/folders/${folder.id}`);
+});
+
+test('each kind of content has its own permission', async () => {
+	const writer = await createUser('writer', ['menu.post.view', 'menu.post.manage']);
+	assert.equal((await call('GET', '/posts', undefined, writer)).status, 200);
+	assert.equal((await call('GET', '/post-categories', undefined, writer)).status, 200);
+	for (const path of ['/pages', '/albums', '/download-collections', '/media']) {
+		assert.equal((await call('GET', path, undefined, writer)).status, 403, path);
+	}
+});

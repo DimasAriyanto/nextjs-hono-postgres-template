@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { CircleCheck, FilePenLine, House, Info, PanelsTopLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/libs/utils';
-import type { TPageDocument } from '@/modules/page-builder/contracts';
+import type { TBlockData, TPageDocument } from '@/modules/page-builder/contracts';
 import { PageRenderer, type TRendererEditor } from '@/modules/page-builder/ui/components/page-renderer';
 import type { TDragSource } from '@/modules/page-builder/ui/document';
 import { QuickSectionActions } from './quick-actions';
@@ -42,6 +42,7 @@ interface EditorCanvasProps {
 	viewport: TViewport;
 	document: TPageDocument;
 	editor: TRendererEditor;
+	data?: TBlockData;
 	dragProps: React.HTMLAttributes<HTMLDivElement>;
 	published: boolean;
 	isHome: boolean;
@@ -55,7 +56,7 @@ interface EditorCanvasProps {
  * Lays the page out at the chosen width and shrinks it when the canvas is narrower, so a desktop
  * layout stays a desktop layout beside the sidebar and component panel.
  */
-export function EditorCanvas({ viewport, document, editor, dragProps, published, isHome, note, onClearSelection, onAdd }: EditorCanvasProps) {
+export function EditorCanvas({ viewport, document, editor, data, dragProps, published, isHome, note, onClearSelection, onAdd }: EditorCanvasProps) {
 	const [available, setAvailable] = useState(0);
 	const measure = useCallback((element: HTMLDivElement | null) => {
 		if (!element) return;
@@ -116,7 +117,7 @@ export function EditorCanvas({ viewport, document, editor, dragProps, published,
 								</div>
 							) : (
 								<>
-									<PageRenderer document={document} editor={editor} />
+									<PageRenderer document={document} data={data} editor={editor} />
 									<QuickSectionActions onAdd={onAdd} className="p-6" />
 								</>
 							)}

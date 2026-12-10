@@ -1,76 +1,231 @@
 import { Context } from 'hono';
 import { response, getPaginationParams } from '@/server/http/response';
 import { NotFoundError } from '@/server/errors';
-import { createPageSchema, savePageDocumentSchema, updatePageSchema } from '../contracts';
-import { pageService } from './service';
+import {
+	blockDataSchema,
+	CONTENT_STATUSES,
+	createAssetSchema,
+	createCategorySchema,
+	createCollectionSchema,
+	createPageSchema,
+	createPostSchema,
+	folderSchema,
+	savePageDocumentSchema,
+	updateAssetSchema,
+	updateCategorySchema,
+	updateCollectionSchema,
+	updatePageSchema,
+	updatePostSchema,
+	type TContentStatus,
+} from '../contracts';
+import { resolveBlocks } from './blocks';
+import { albumService, categoryService, downloadService, mediaService } from './content-service';
+import { listPublicPosts, pageService, postService } from './service';
 
 const userId = (c: Context) => (c.get('user') as { auid: string }).auid;
-const pageId = (c: Context) => c.req.param('id') as string;
+const paramId = (c: Context) => c.req.param('id') as string;
+const status = (c: Context) => CONTENT_STATUSES.find((value) => value === c.req.query('status')) as TContentStatus | undefined;
 
 // The validators in routes.ts have already rejected bad input; parsing again drops unknown keys,
 // which would otherwise be stored inside the document
 const body = async <T>(c: Context, schema: { parse: (value: unknown) => T }) => schema.parse(await c.req.json());
 
-export const pagesController = {
+type TList<T> = { data: T[]; meta: { page: number; limit: number; total: number; pages: number } };
+
+const paginated = <T>(c: Context, result: TList<T>) =>
+	response.paginated(c, result.data, { page: result.meta.page, limit: result.meta.limit, total: result.meta.total, totalPages: result.meta.pages }, 'OK');
+
+/** Pages and posts differ only in what a new or changed one may contain */
+const entryController = <TCreate extends { title: string; locale: 'id' | 'en' }, TUpdate extends object>(
+	service: typeof pageService,
+	noun: string,
+	createSchema: { parse: (value: unknown) => TCreate },
+	updateSchema: { parse: (value: unknown) => TUpdate },
+) => ({
 	async index(c: Context) {
 		const { page, limit, search } = getPaginationParams(c);
-		const result = await pageService.getAllPages({ page, limit, search });
 
-		return response.paginated(c, result.data, {
-			page: result.meta.page,
-			limit: result.meta.limit,
-			total: result.meta.total,
-			totalPages: result.meta.pages,
-		}, 'OK');
+		return paginated(c, await service.getAll({ page, limit, search, status: status(c), category_id: c.req.query('category_id') || undefined }));
 	},
 
 	async show(c: Context) {
-		return response.ok(c, await pageService.getPageById(pageId(c)));
+		return response.ok(c, await service.getById(paramId(c)));
 	},
 
 	async create(c: Context) {
-		const data = await body(c, createPageSchema);
-
-		return response.created(c, await pageService.createPage({ ...data, created_by: userId(c) }), 'Page created');
+		return response.created(c, await service.create({ ...(await body(c, createSchema)), created_by: userId(c) }), `${noun} created`);
 	},
 
 	async update(c: Context) {
-		const data = await body(c, updatePageSchema);
-
-		return response.ok(c, await pageService.updatePage(pageId(c), { ...data, updated_by: userId(c) }), 'Page updated');
+		return response.ok(c, await service.update(paramId(c), { ...(await body(c, updateSchema)), updated_by: userId(c) }), `${noun} updated`);
 	},
 
 	async saveDocument(c: Context) {
 		const data = await body(c, savePageDocumentSchema);
 
-		return response.ok(c, await pageService.saveDocument(pageId(c), { ...data, updated_by: userId(c) }), 'Page saved');
+		return response.ok(c, await service.saveDocument(paramId(c), { ...data, updated_by: userId(c) }), `${noun} saved`);
 	},
 
 	async publish(c: Context) {
-		return response.ok(c, await pageService.publish(pageId(c), userId(c)), 'Page published');
+		return response.ok(c, await service.publish(paramId(c), userId(c)), `${noun} published`);
 	},
 
 	async unpublish(c: Context) {
-		return response.ok(c, await pageService.unpublish(pageId(c), userId(c)), 'Page unpublished');
+		return response.ok(c, await service.unpublish(paramId(c), userId(c)), `${noun} unpublished`);
 	},
 
 	async delete(c: Context) {
-		await pageService.deletePage(pageId(c));
+		await service.remove(paramId(c));
 
-		return response.success(c, 'Page deleted');
+		return response.success(c, `${noun} deleted`);
 	},
+});
 
-	// ---------- public ----------
+export const pagesController = {
+	...entryController(pageService, 'Page', createPageSchema, updatePageSchema),
+
+	/** What the editor canvas shows inside blocks that list other content */
+	async blocks(c: Context) {
+		const { document, locale } = await body(c, blockDataSchema);
+
+		return response.ok(c, await resolveBlocks(document, locale));
+	},
 
 	/** Answers `null` rather than 404: a site without a home page is a normal state */
 	async publicHome(c: Context) {
-		return response.ok(c, await pageService.getPublicPage({ home: true }, c.req.query('locale')));
+		return response.ok(c, await pageService.getPublic({ home: true }, c.req.query('locale')));
 	},
 
 	async publicShow(c: Context) {
-		const page = await pageService.getPublicPage({ slug: c.req.param('slug') as string }, c.req.query('locale'));
+		const page = await pageService.getPublic({ slug: c.req.param('slug') as string }, c.req.query('locale'));
 		if (!page) throw new NotFoundError('Page');
 
 		return response.ok(c, page);
+	},
+};
+
+export const postsController = {
+	...entryController(postService, 'Post', createPostSchema, updatePostSchema),
+
+	async publicList(c: Context) {
+		return response.ok(
+			c,
+			await listPublicPosts({ locale: c.req.query('locale'), category: c.req.query('category'), page: Number(c.req.query('page')) || 1 }),
+		);
+	},
+
+	async publicShow(c: Context) {
+		const post = await postService.getPublicPost(c.req.param('slug') as string, c.req.query('locale'));
+		if (!post) throw new NotFoundError('Post');
+
+		return response.ok(c, post);
+	},
+};
+
+export const categoriesController = {
+	async index(c: Context) {
+		return response.ok(c, await categoryService.getAll({ locale: c.req.query('locale'), search: c.req.query('search') }));
+	},
+
+	async create(c: Context) {
+		return response.created(c, await categoryService.create({ ...(await body(c, createCategorySchema)), created_by: userId(c) }), 'Category created');
+	},
+
+	async update(c: Context) {
+		return response.ok(c, await categoryService.update(paramId(c), { ...(await body(c, updateCategorySchema)), updated_by: userId(c) }), 'Category updated');
+	},
+
+	async delete(c: Context) {
+		await categoryService.remove(paramId(c));
+
+		return response.success(c, 'Category deleted');
+	},
+};
+
+/** Gallery albums and download collections */
+const collectionController = (service: typeof albumService, noun: string) => ({
+	async index(c: Context) {
+		const { page, limit, search } = getPaginationParams(c);
+
+		return paginated(c, await service.getAll({ page, limit, search, status: status(c) }));
+	},
+
+	async show(c: Context) {
+		return response.ok(c, await service.getById(paramId(c)));
+	},
+
+	async create(c: Context) {
+		return response.created(c, await service.create({ ...(await body(c, createCollectionSchema)), created_by: userId(c) }), `${noun} created`);
+	},
+
+	async update(c: Context) {
+		return response.ok(c, await service.update(paramId(c), { ...(await body(c, updateCollectionSchema)), updated_by: userId(c) }), `${noun} updated`);
+	},
+
+	async delete(c: Context) {
+		await service.remove(paramId(c));
+
+		return response.success(c, `${noun} deleted`);
+	},
+
+	async publicList(c: Context) {
+		return response.ok(c, await service.getPublicList(c.req.query('locale')));
+	},
+
+	async publicShow(c: Context) {
+		const found = await service.getPublic(c.req.param('slug') as string, c.req.query('locale'));
+		if (!found) throw new NotFoundError(noun);
+
+		return response.ok(c, found);
+	},
+});
+
+export const albumsController = collectionController(albumService, 'Album');
+export const downloadsController = collectionController(downloadService, 'Download collection');
+
+export const mediaController = {
+	async index(c: Context) {
+		const { page, limit, search } = getPaginationParams(c);
+		const { rows, total } = await mediaService.assets({
+			page,
+			limit,
+			search,
+			folder_id: c.req.query('folder_id') || undefined,
+			images: c.req.query('images') === 'true',
+		});
+
+		return paginated(c, { data: rows, meta: { page, limit, total, pages: Math.ceil(total / limit) } });
+	},
+
+	async create(c: Context) {
+		return response.created(c, await mediaService.createAsset({ ...(await body(c, createAssetSchema)), created_by: userId(c) }), 'File added');
+	},
+
+	async update(c: Context) {
+		return response.ok(c, await mediaService.updateAsset(paramId(c), await body(c, updateAssetSchema)), 'File updated');
+	},
+
+	async delete(c: Context) {
+		await mediaService.removeAsset(paramId(c));
+
+		return response.success(c, 'File deleted');
+	},
+
+	async folders(c: Context) {
+		return response.ok(c, await mediaService.folders());
+	},
+
+	async createFolder(c: Context) {
+		return response.created(c, await mediaService.createFolder({ ...(await body(c, folderSchema)), created_by: userId(c) }), 'Folder created');
+	},
+
+	async renameFolder(c: Context) {
+		return response.ok(c, await mediaService.renameFolder(paramId(c), (await body(c, folderSchema)).name), 'Folder renamed');
+	},
+
+	async deleteFolder(c: Context) {
+		await mediaService.removeFolder(paramId(c));
+
+		return response.success(c, 'Folder deleted');
 	},
 };

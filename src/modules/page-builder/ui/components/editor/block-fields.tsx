@@ -1,11 +1,58 @@
 'use client';
 
 import { ALIGNMENTS, type TPageBlock } from '@/modules/page-builder/contracts';
+import { useCategories, useCollections } from '@/modules/page-builder/ui/hooks/use-content';
 import { ChoiceField } from './choice-field';
 import { ImageField, ItemsField, SwitchField, TextField } from './fields';
 
 const HEIGHTS: [string, string][] = [['240', 'Short'], ['420', 'Medium'], ['560', 'Tall'], ['720', 'Very tall']];
 const choices = (values: string[]): [string, string][] => values.map((value) => [value, value.charAt(0).toUpperCase() + value.slice(1)]);
+
+type TBlockOf<T extends TPageBlock['type']> = Extract<TPageBlock, { type: T }>;
+
+const COLUMNS: [string, string][] = [['2', '2'], ['3', '3'], ['4', '4']];
+// A Select cannot hold an empty value
+const NONE = 'none';
+
+function LatestPostsFields({ block, onChange }: { block: TBlockOf<'latest-posts'>; onChange: (block: TPageBlock) => void }) {
+	const { data } = useCategories();
+	const options: [string, string][] = (data?.data ?? []).map((category) => [category.id, `${category.name} (${category.locale.toUpperCase()})`]);
+
+	return (
+		<>
+			<TextField label="Heading" value={block.heading} onChange={(heading) => onChange({ ...block, heading })} />
+			<ChoiceField label="Category" value={block.category_id || NONE} options={[[NONE, 'All categories'], ...options]} onChange={(v) => onChange({ ...block, category_id: v === NONE ? '' : v })} />
+			<ChoiceField label="Number of posts" value={String(block.limit)} options={['1', '2', '3', '4', '6', '8', '9', '12'].map((v) => [v, v])} onChange={(v) => onChange({ ...block, limit: Number(v) })} />
+			<ChoiceField label="Columns" value={String(block.columns)} options={COLUMNS} onChange={(v) => onChange({ ...block, columns: Number(v) })} />
+		</>
+	);
+}
+
+function CollectionFields({ block, onChange }: { block: TBlockOf<'album' | 'downloads'>; onChange: (block: TPageBlock) => void }) {
+	const isAlbum = block.type === 'album';
+	const { data } = useCollections(isAlbum ? 'albums' : 'downloads', { limit: 100, status: 'published' });
+	const chosen = isAlbum ? block.album_id : block.collection_id;
+	const options: [string, string][] = (data?.data ?? []).map((item) => [item.id, `${item.title} (${item.locale.toUpperCase()})`]);
+
+	const choose = (value: string) => {
+		const id = value === NONE ? '' : value;
+		onChange(block.type === 'album' ? { ...block, album_id: id } : { ...block, collection_id: id });
+	};
+
+	return (
+		<>
+			<ChoiceField label={isAlbum ? 'Album' : 'Download collection'} value={chosen || NONE} options={[[NONE, 'Choose one'], ...options]} onChange={choose} />
+			<p className="text-muted-foreground text-xs">Only published ones are listed.</p>
+			<TextField label="Heading" value={block.heading} onChange={(heading) => onChange({ ...block, heading })} hint="Left blank, the title is used." />
+			{block.type === 'album' && (
+				<>
+					<ChoiceField label="Columns" value={String(block.columns)} options={COLUMNS} onChange={(v) => onChange({ ...block, columns: Number(v) })} />
+					<SwitchField label="Enlarge on click" checked={block.lightbox} onChange={(lightbox) => onChange({ ...block, lightbox })} />
+				</>
+			)}
+		</>
+	);
+}
 
 /** The settings and content of a block section */
 export function BlockFields({ block, onChange }: { block: TPageBlock; onChange: (block: TPageBlock) => void }) {
@@ -95,6 +142,11 @@ export function BlockFields({ block, onChange }: { block: TPageBlock; onChange: 
 					/>
 				</>
 			);
+		case 'latest-posts':
+			return <LatestPostsFields block={block} onChange={onChange} />;
+		case 'album':
+		case 'downloads':
+			return <CollectionFields block={block} onChange={onChange} />;
 		case 'milestones':
 			return (
 				<>

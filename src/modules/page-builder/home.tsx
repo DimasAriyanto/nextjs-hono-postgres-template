@@ -12,7 +12,7 @@ const home: TModuleHome = cache(async () => {
 	return {
 		// The site name stays the title of the front page
 		metadata: { description: page.seo_description ?? undefined, alternates: { canonical: '/' } },
-		content: <PageRenderer document={page.document} />,
+		content: <PageRenderer document={page.document} data={page.blocks} />,
 	};
 });
 

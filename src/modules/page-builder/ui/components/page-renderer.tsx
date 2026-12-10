@@ -8,7 +8,7 @@
 import type { HTMLAttributes } from 'react';
 import { GripVertical } from 'lucide-react';
 import { cn } from '@/libs/utils';
-import type { TPageColumn, TPageDocument, TPageSection } from '@/modules/page-builder/contracts';
+import type { TBlockData, TPageColumn, TPageDocument, TPageSection } from '@/modules/page-builder/contracts';
 import { BlockView } from './render/blocks';
 import { ALIGNS, elementBody } from './render/elements';
 
@@ -119,9 +119,9 @@ function Column({ column, document, editor }: TColumnProps) {
 	);
 }
 
-type TSectionProps = { section: TPageSection; document: TPageDocument; editor?: TRendererEditor };
+type TSectionProps = { section: TPageSection; document: TPageDocument; data?: TBlockData; editor?: TRendererEditor };
 
-function Section({ section, document, editor }: TSectionProps) {
+function Section({ section, document, data, editor }: TSectionProps) {
 	const { background, padding, width } = section.settings;
 	const container = width === 'contained' && 'mx-auto max-w-7xl px-4 @2xl:px-6';
 
@@ -133,7 +133,7 @@ function Section({ section, document, editor }: TSectionProps) {
 		>
 			{section.block ? (
 				<div className={cn(container)}>
-					<BlockView block={section.block} editing={!!editor} />
+					<BlockView block={section.block} data={data?.[section.id]} editing={!!editor} />
 				</div>
 			) : (
 				<div className={cn('grid grid-cols-12 gap-6', container)}>
@@ -148,11 +148,12 @@ function Section({ section, document, editor }: TSectionProps) {
 	);
 }
 
-export function PageRenderer({ document, editor }: { document: TPageDocument; editor?: TRendererEditor }) {
+/** `data` fills the blocks that list posts, pictures or files */
+export function PageRenderer({ document, data, editor }: { document: TPageDocument; data?: TBlockData; editor?: TRendererEditor }) {
 	return (
 		<div className="@container">
 			{document.sections.map((section) => (
-				<Section key={section.id} section={section} document={document} editor={editor} />
+				<Section key={section.id} section={section} document={document} data={data} editor={editor} />
 			))}
 		</div>
 	);

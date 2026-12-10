@@ -4,9 +4,27 @@ import { db } from '@/server/databases/client';
 import { DEFAULT_CONTENT_LOCALE } from '@/i18n/config';
 import { sanitizeHtml } from '@/libs/sanitize-html';
 import { blankToNull, slugify } from '@/libs/string';
-import { slugSchema, type TCreatePageRequest, type TPageDocument, type TSavePageDocumentRequest, type TUpdatePageRequest } from '../contracts';
-import { pageRepository } from './repository';
+import {
+	baseSlugSchema,
+	slugSchema,
+	type TContentStatus,
+	type TCreatePageRequest,
+	type TCreatePostRequest,
+	type TEntryType,
+	type TPageDocument,
+	type TPostCard,
+	type TSavePageDocumentRequest,
+	type TUpdatePageRequest,
+	type TUpdatePostRequest,
+} from '../contracts';
+import { resolveBlocks, toPostCard } from './blocks';
+import { categoryRepository } from './content-repository';
+import { pageRepository, type TEntryFilter } from './repository';
 import type { TSelectPage } from './schema';
+
+type TCreateEntry = Partial<TCreatePageRequest> &
+	Partial<TCreatePostRequest> & { title: string; locale: TCreatePageRequest['locale']; document?: TPageDocument; created_by?: string };
+type TUpdateEntry = TUpdatePageRequest & TUpdatePostRequest & { updated_by?: string };
 
 /** Rich text is the only HTML in a document; strip anything the editor cannot produce */
 function sanitizeDocument(document: TPageDocument): TPageDocument {
@@ -23,10 +41,10 @@ function sanitizeDocument(document: TPageDocument): TPageDocument {
 	};
 }
 
-function resolveSlug(slug: string | undefined, title: string) {
+export function resolveSlug(slug: string | undefined, title: string, schema: typeof baseSlugSchema = slugSchema) {
 	if (slug) return slug;
 
-	const parsed = slugSchema.safeParse(slugify(title).replace(/_/g, '-').slice(0, 120).replace(/-+$/, ''));
+	const parsed = schema.safeParse(slugify(title).replace(/_/g, '-').slice(0, 120).replace(/-+$/, ''));
 	if (!parsed.success) {
 		throw new ConflictError('Cannot make an address from this title, please type one');
 	}
@@ -34,30 +52,43 @@ function resolveSlug(slug: string | undefined, title: string) {
 	return parsed.data;
 }
 
-class PageService {
-	async getAllPages({ page = 1, limit = 10, search }: { page?: number; limit?: number; search?: string }) {
-		const [pages, total] = await Promise.all([pageRepository.findAll({ page, limit, search }), pageRepository.count(search)]);
+/** Pages and posts are the same kind of record: this serves one of the two */
+class EntryService {
+	constructor(
+		private readonly type: TEntryType,
+		private readonly noun: string,
+	) {}
 
-		return { data: pages, meta: { page, limit, total, pages: Math.ceil(total / limit) } };
+	async getAll({ page = 1, limit = 10, ...filter }: Omit<TEntryFilter, 'type'> & { page?: number; limit?: number }) {
+		const where = { ...filter, type: this.type };
+		const [rows, total] = await Promise.all([pageRepository.findAll({ ...where, page, limit }), pageRepository.count(where)]);
+
+		return { data: rows, meta: { page, limit, total, pages: Math.ceil(total / limit) } };
 	}
 
-	async getPageById(id: string) {
+	async getById(id: string) {
 		return this.present(await this.findOrFail(id));
 	}
 
-	async createPage(data: TCreatePageRequest & { document?: TPageDocument; created_by?: string }) {
-		const slug = resolveSlug(data.slug, data.title);
+	async create(data: TCreateEntry) {
+		const slug = this.slug(data.slug, data.title);
 		await this.assertSlugAvailable(data.locale, slug);
+		await this.assertCategory(data.category_id, data.locale);
+		const isHome = this.type === 'page' && !!data.is_home;
 
 		const page = await db.transaction(async (tx) => {
-			if (data.is_home) await pageRepository.clearHome(data.locale, null, tx);
+			if (isHome) await pageRepository.clearHome(data.locale, null, tx);
 
 			return pageRepository.create(
 				{
+					type: this.type,
 					locale: data.locale,
 					title: data.title,
 					slug,
-					is_home: data.is_home,
+					is_home: isHome,
+					category_id: data.category_id ?? null,
+					cover_url: blankToNull(data.cover_url),
+					published_at: data.published_at ?? null,
 					seo_description: blankToNull(data.seo_description),
 					document: sanitizeDocument(data.document ?? { sections: [] }),
 					created_by: data.created_by,
@@ -70,13 +101,14 @@ class PageService {
 		return this.present(page);
 	}
 
-	/** Title and description reach visitors on the next publish; address and home flag at once */
-	async updatePage(id: string, data: TUpdatePageRequest & { updated_by?: string }) {
+	/** Title and description reach visitors on the next publish; everything else at once */
+	async update(id: string, data: TUpdateEntry) {
 		const current = await this.findOrFail(id);
 		const locale = data.locale ?? current.locale;
-		const slug = data.slug === undefined ? current.slug : resolveSlug(data.slug, data.title ?? current.title);
-		const isHome = data.is_home ?? current.is_home;
+		const slug = data.slug === undefined ? current.slug : this.slug(data.slug, data.title ?? current.title);
+		const isHome = this.type === 'page' && (data.is_home ?? current.is_home);
 		await this.assertSlugAvailable(locale, slug, id);
+		await this.assertCategory(data.category_id, locale);
 
 		const page = await db.transaction(async (tx) => {
 			if (isHome) await pageRepository.clearHome(locale, id, tx);
@@ -88,22 +120,27 @@ class PageService {
 					slug,
 					is_home: isHome,
 					title: data.title,
-					seo_description: blankToNull(data.seo_description),
+					category_id: data.category_id,
+					cover_url: data.cover_url === undefined ? undefined : blankToNull(data.cover_url),
+					published_at: data.published_at === undefined ? undefined : data.published_at,
+					seo_description: data.seo_description === undefined ? undefined : blankToNull(data.seo_description),
 					updated_by: data.updated_by,
 				},
 				tx,
 			);
 		});
 
-		return this.present(page);
+		return data.status && data.status !== page.status ? this.setStatus(id, data.status, data.updated_by) : this.present(page);
 	}
 
 	async saveDocument(id: string, data: TSavePageDocumentRequest & { updated_by?: string }) {
+		await this.findOrFail(id);
+
 		const page = await db.transaction(async (tx) => {
 			const current = await pageRepository.lockById(id, tx);
-			if (!current) throw new NotFoundError('Page');
+			if (!current) throw new NotFoundError(this.noun);
 			if (current.revision !== data.revision) {
-				throw new ConflictError('This page was changed somewhere else. Reload it before saving.');
+				throw new ConflictError(`This ${this.type} was changed somewhere else. Reload it before saving.`);
 			}
 
 			return pageRepository.update(
@@ -117,9 +154,11 @@ class PageService {
 	}
 
 	async publish(id: string, userId?: string) {
+		await this.findOrFail(id);
+
 		const page = await db.transaction(async (tx) => {
 			const current = await pageRepository.lockById(id, tx);
-			if (!current) throw new NotFoundError('Page');
+			if (!current) throw new NotFoundError(this.noun);
 			if (current.document.sections.length === 0) {
 				throw new ConflictError('Add at least one section before publishing');
 			}
@@ -153,24 +192,58 @@ class PageService {
 	}
 
 	async unpublish(id: string, userId?: string) {
-		await this.findOrFail(id);
-
-		return this.present(await pageRepository.update(id, { status: 'draft', updated_by: userId }));
+		return this.setStatus(id, 'draft', userId);
 	}
 
-	async deletePage(id: string) {
+	async remove(id: string) {
 		await this.findOrFail(id);
 		await pageRepository.delete(id);
 	}
 
 	/** `null` when nothing is published at that address */
-	async getPublicPage(target: { slug: string } | { home: true }, locale?: string) {
-		const pages = await pageRepository.findPublished(target);
+	async getPublic(target: { slug: string } | { home: true }, locale?: string) {
+		const found = await this.findPublic(target, locale);
+		if (!found) return null;
 
-		// The visitor's language, else the default one, else whatever exists
-		return (
-			pages.find((page) => page.locale === locale) ?? pages.find((page) => page.locale === DEFAULT_CONTENT_LOCALE) ?? pages[0] ?? null
-		);
+		const { title, slug, locale: language, is_home, seo_description, published_at, document } = found;
+
+		return { title, slug, locale: language, is_home, seo_description, published_at, document, blocks: await resolveBlocks(document, language) };
+	}
+
+	/** A post also carries what its own page shows around the content */
+	async getPublicPost(slug: string, locale?: string) {
+		const found = await this.findPublic({ slug }, locale);
+		if (!found) return null;
+
+		const { id, category_id, category_name, category_slug, cover_url, ...post } = found;
+		const related = await pageRepository.findPublishedPosts({ locale: post.locale, category_id: category_id ?? undefined, excludeId: id, limit: 3 });
+
+		return {
+			...post,
+			blocks: await resolveBlocks(post.document, post.locale),
+			cover_url,
+			category: category_name && category_slug ? { name: category_name, slug: category_slug } : null,
+			related: related.rows.map(toPostCard),
+		};
+	}
+
+	/** The visitor's language, else the default one, else whatever exists */
+	private async findPublic(target: { slug: string } | { home: true }, locale?: string) {
+		const rows = await pageRepository.findPublished(this.type, target);
+
+		return rows.find((row) => row.locale === locale) ?? rows.find((row) => row.locale === DEFAULT_CONTENT_LOCALE) ?? rows[0];
+	}
+
+	private async setStatus(id: string, status: TContentStatus, userId?: string) {
+		await this.findOrFail(id);
+		if (status === 'published') return this.publish(id, userId);
+
+		return this.present(await pageRepository.update(id, { status, updated_by: userId }));
+	}
+
+	private slug(slug: string | undefined, title: string) {
+		// Posts live under /posts, so no address of the app can clash with theirs
+		return resolveSlug(slug, title, this.type === 'post' ? baseSlugSchema : slugSchema);
 	}
 
 	private async present(page: TSelectPage) {
@@ -186,17 +259,35 @@ class PageService {
 
 	private async findOrFail(id: string) {
 		const page = await pageRepository.findById(id);
-		if (!page) throw new NotFoundError('Page');
+		if (!page || page.type !== this.type) throw new NotFoundError(this.noun);
 
 		return page;
 	}
 
 	private async assertSlugAvailable(locale: string, slug: string, excludeId?: string) {
-		const existing = await pageRepository.findBySlug(locale, slug);
+		const existing = await pageRepository.findBySlug(this.type, locale, slug);
 		if (existing && existing.id !== excludeId) {
-			throw new ConflictError('Another page already uses this address');
+			throw new ConflictError(`Another ${this.type} already uses this address`);
 		}
+	}
+
+	private async assertCategory(id: string | null | undefined, locale: string) {
+		if (!id) return;
+
+		const category = await categoryRepository.findById(id);
+		if (!category || category.locale !== locale) throw new ConflictError('Choose a category of the same language');
 	}
 }
 
-export const pageService = new PageService();
+export const pageService = new EntryService('page', 'Page');
+export const postService = new EntryService('post', 'Post');
+
+/** The published posts of a language, with the category they were filtered by */
+export async function listPublicPosts({ locale = DEFAULT_CONTENT_LOCALE, category, page = 1, limit = 9 }: { locale?: string; category?: string; page?: number; limit?: number }) {
+	const chosen = category ? await categoryRepository.findBySlug(locale, category) : undefined;
+	if (category && !chosen) return { posts: [] as TPostCard[], total: 0, pages: 0, category: null };
+
+	const { rows, total } = await pageRepository.findPublishedPosts({ locale, category_id: chosen?.id, limit, offset: (page - 1) * limit });
+
+	return { posts: rows.map(toPostCard), total, pages: Math.ceil(total / limit), category: chosen?.name ?? null };
+}

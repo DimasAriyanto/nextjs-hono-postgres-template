@@ -1,0 +1,37 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { getContentLocale } from '@/features/setting/apis/get-content-locale';
+import { getPublicCollections } from '@/modules/page-builder/ui/apis/content.api';
+import { PublicShell } from '@/modules/page-builder/ui/components/site/public-shell';
+
+export async function generateMetadata(): Promise<Metadata> {
+	return { title: (await getContentLocale()) === 'en' ? 'Download Center' : 'Pusat Unduhan', alternates: { canonical: '/downloads' } };
+}
+
+export default async function PublicDownloadsPage() {
+	const locale = await getContentLocale();
+	const collections = await getPublicCollections('downloads', locale);
+	const en = locale === 'en';
+
+	return (
+		<PublicShell title={en ? 'Download Center' : 'Pusat Unduhan'} intro={en ? 'Documents and files to download.' : 'Dokumen dan berkas yang dapat diunduh.'}>
+			{collections.length === 0 && <p className="text-muted-foreground py-12 text-center">{en ? 'There is nothing to download yet.' : 'Belum ada berkas.'}</p>}
+			<div className="grid gap-6 @2xl:grid-cols-2 @5xl:grid-cols-3">
+				{collections.map((item) => (
+					<article key={item.slug} className="group relative overflow-hidden rounded-lg border">
+						<div className="space-y-1 p-4">
+							<h2 className="font-semibold">
+								{/* The link covers the whole card */}
+								<Link href={`/downloads/${item.slug}`} className="after:absolute after:inset-0 group-hover:underline">
+									{item.title}
+								</Link>
+							</h2>
+							{item.subtitle && <p className="text-muted-foreground text-sm">{item.subtitle}</p>}
+							<p className="text-muted-foreground text-xs">{item.items.length} {en ? 'files' : 'berkas'}</p>
+						</div>
+					</article>
+				))}
+			</div>
+		</PublicShell>
+	);
+}

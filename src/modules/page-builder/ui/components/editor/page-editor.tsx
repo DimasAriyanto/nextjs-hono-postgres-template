@@ -19,11 +19,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useWorkspace } from '@/contexts/admin-layout-context';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toastMutationError } from '@/libs/toast';
-import { pageDocumentSchema, type TPage, type TPageDocument } from '@/modules/page-builder/contracts';
+import { pageDocumentSchema, type TPage, type TEntryType, type TPageDocument } from '@/modules/page-builder/contracts';
 import { dropNode, findNode, removeNode, type TDragSource } from '@/modules/page-builder/ui/document';
 import { createHistory, record, redo, replacePresent, undo } from '@/modules/page-builder/ui/history';
-import { usePage, usePublishPage, useSavePageDocument } from '@/modules/page-builder/ui/hooks/use-page';
+import { useBlockData, usePage, usePublishPage, useSavePageDocument } from '@/modules/page-builder/ui/hooks/use-page';
 import { PageFormModal } from '@/modules/page-builder/ui/components/page-form-modal';
+import { PostFormModal } from '@/modules/page-builder/ui/components/posts/post-form-modal';
 import { EditorCanvas, type TViewport } from './canvas';
 import { ComponentPanel } from './component-panel';
 import { Inspector } from './inspector';
@@ -33,13 +34,20 @@ import { EditorToolbar } from './toolbar';
 import { nodeLabel } from './tools';
 import { useCanvasDrag } from './use-canvas-drag';
 
-function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => void }) {
+const ENTRIES = {
+	page: { noun: 'Page', section: 'Pages', path: '/gundala-admin/d/page-builder' },
+	post: { noun: 'Post', section: 'Posts', path: '/gundala-admin/d/posts' },
+};
+
+function EditorSurface({ type, initial, onReload }: { type: TEntryType; initial: TPage; onReload: () => void }) {
+	const entry = ENTRIES[type];
 	const router = useRouter();
 	const [page, setPage] = useState(initial);
 	const [history, setHistory] = useState(() => createHistory(initial.document));
 	// Bumped by undo and redo, so inputs that read their value only once start over
 	const [generation, setGeneration] = useState(0);
 	const document = history.present;
+	const blockData = useBlockData(document, initial.locale);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [viewport, setViewport] = useState<TViewport>('desktop');
 	const [showSettings, setShowSettings] = useState(false);
@@ -52,8 +60,8 @@ function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => 
 	const [canvasRun, setCanvasRun] = useState(0);
 	const isMobile = useIsMobile();
 
-	const saveMutation = useSavePageDocument();
-	const publishMutation = usePublishPage();
+	const saveMutation = useSavePageDocument(type);
+	const publishMutation = usePublishPage(type);
 	const busy = saveMutation.isPending || publishMutation.isPending;
 	// Compared by value, so undoing a change by hand clears the flag
 	const dirty = JSON.stringify(document) !== JSON.stringify(page.document);
@@ -106,7 +114,7 @@ function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => 
 		try {
 			const { data } = await publishMutation.mutateAsync(page.id);
 			setPage(data);
-			toast.success('Page published');
+			toast.success(`${entry.noun} published`);
 		} catch (error) {
 			toastMutationError(error);
 		}
@@ -144,9 +152,14 @@ function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => 
 		};
 	}, [dirty, busy, handleSave, step]);
 
-	const goBack = () => router.push('/gundala-admin/d/page-builder');
+	const goBack = () => router.push(entry.path);
 	const leave = () => (dirty ? setLeaving(true) : goBack());
-	useWorkspace('Pages', leave);
+	useWorkspace(entry.section, leave);
+
+	const closeSettings = () => {
+		setShowSettings(false);
+		onReload();
+	};
 
 	/** Adds at the end of the page */
 	const append = (source: TDragSource) => {
@@ -181,7 +194,7 @@ function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => 
 		tab.opener = null;
 
 		if (dirty && !(await save())) return tab.close();
-		tab.location.replace(`/preview/${page.id}`);
+		tab.location.replace(`/preview/${page.id}${type === 'post' ? '?type=post' : ''}`);
 	};
 
 	const select = (id: string | null) => {
@@ -220,6 +233,8 @@ function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => 
 			<div className="flex min-w-0 flex-1 flex-col gap-2 py-2 pr-2 pl-2 md:pl-0">
 				<EditorToolbar
 					title={page.title}
+					section={entry.section}
+					noun={entry.noun}
 					viewport={viewport}
 					onViewport={setViewport}
 					dirty={dirty}
@@ -244,6 +259,7 @@ function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => 
 					key={canvasRun}
 					viewport={viewport}
 					document={document}
+					data={blockData}
 					editor={{ selectedId, onSelect: select, dragProps: drag.nodeProps, drop: drag.indicator, guides: settings.showGuides }}
 					dragProps={drag.canvasProps}
 					published={page.status === 'published'}
@@ -268,7 +284,7 @@ function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => 
 					<AlertDialogHeader>
 						<AlertDialogTitle>Delete {pendingNode && nodeLabel(pendingNode).toLowerCase()}?</AlertDialogTitle>
 						<AlertDialogDescription>
-							{pendingNode?.kind === 'element' ? 'It is removed from the page.' : 'Everything inside it is removed as well.'}
+							{pendingNode?.kind === 'element' ? 'It is removed from the content.' : 'Everything inside it is removed as well.'}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
@@ -284,7 +300,7 @@ function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => 
 				<AlertDialogContent>
 					<AlertDialogHeader>
 						<AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
-						<AlertDialogDescription>Your edits to this page are lost if you leave now.</AlertDialogDescription>
+						<AlertDialogDescription>Your latest edits are lost if you leave now.</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
 						<AlertDialogCancel>Stay in the editor</AlertDialogCancel>
@@ -295,21 +311,18 @@ function EditorSurface({ initial, onReload }: { initial: TPage; onReload: () => 
 				</AlertDialogContent>
 			</AlertDialog>
 
-			<PageFormModal
-				isOpen={showSettings}
-				onClose={() => {
-					setShowSettings(false);
-					onReload();
-				}}
-				page={page}
-			/>
+			{type === 'post' ? (
+				<PostFormModal isOpen={showSettings} onClose={closeSettings} post={page} />
+			) : (
+				<PageFormModal isOpen={showSettings} onClose={closeSettings} page={page} />
+			)}
 		</>
 	);
 }
 
-export function PageEditor() {
+export function PageEditor({ type = 'page' }: { type?: TEntryType }) {
 	const { id } = useParams<{ id: string }>();
-	const { data, isLoading, isError, refetch, dataUpdatedAt } = usePage(id);
+	const { data, isLoading, isError, refetch, dataUpdatedAt } = usePage(type, id);
 	// Bumped after the settings dialog, to restart the editor from fresh data
 	const [restarts, setRestarts] = useState(0);
 
@@ -317,7 +330,8 @@ export function PageEditor() {
 	if (isError || !data) {
 		return (
 			<p className="text-sm text-muted-foreground">
-				This page could not be loaded. <Link href="/gundala-admin/d/page-builder" className="underline">Back to pages</Link>
+				This content could not be loaded.{' '}
+				<Link href={ENTRIES[type].path} className="underline">Back to {ENTRIES[type].section.toLowerCase()}</Link>
 			</p>
 		);
 	}
@@ -325,6 +339,7 @@ export function PageEditor() {
 	return (
 		<EditorSurface
 			key={`${data.data.id}-${restarts}`}
+			type={type}
 			initial={data.data}
 			onReload={async () => {
 				const previous = dataUpdatedAt;

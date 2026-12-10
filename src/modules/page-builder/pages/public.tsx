@@ -24,5 +24,5 @@ export default async function PublicPage({ params }: TProps) {
 	// The home page has one address
 	if (page.is_home) redirect('/');
 
-	return <PageRenderer document={page.document} />;
+	return <PageRenderer document={page.document} data={page.blocks} />;
 }
