@@ -1,5 +1,5 @@
 import { ConflictError } from '@/server/errors';
-import { registerInvoiceSettlement } from '../../invoice/server/settlement';
+import { registerInvoiceSettlement } from '../../invoice/server/public';
 import { paymentRepository } from './repository';
 
 // Plugs payments into the invoice module: invoice status now follows the money received

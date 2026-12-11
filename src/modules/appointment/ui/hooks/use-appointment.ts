@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as appointmentApi from '@/modules/appointment/ui/apis/appointment.api';
 import type { TAppointmentAction, TAppointmentRequest, TResourceRequest } from '@/modules/appointment/contracts';
-import { invoiceKeys } from '@/modules/invoice/ui/hooks/use-invoice';
+import { invoiceKeys } from '@/modules/invoice/ui/public';
 
 export const appointmentKeys = {
 	all: ['appointments'] as const,

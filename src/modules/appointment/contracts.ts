@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { businessHourSchema, type TBusinessHour } from '@/contracts';
-import { MAX_AMOUNT } from '../invoice/calc';
+import { MAX_AMOUNT } from '../invoice/contracts';
 import type { TInvoiceStatus } from '../invoice/contracts';
 
 // ============================================

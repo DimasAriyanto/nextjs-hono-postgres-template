@@ -13,3 +13,4 @@ export const __Pascals__Table = pgTable('__snakes__', {
 });
 
 export type TInsert__Pascal__ = typeof __Pascals__Table.$inferInsert;
+export type TSelect__Pascal__ = typeof __Pascals__Table.$inferSelect;

@@ -2,8 +2,8 @@ import { ConflictError, NotFoundError, ValidationError } from '@/server/errors';
 import { settingService } from '@/server/services';
 import dayjs, { todayIn } from '@/libs/dayjs';
 import { blankToNull } from '@/libs/string';
-import { customerRepository } from '../../customer/server/repository';
-import { productRepository } from '../../product/server/repository';
+import { findCustomer } from '../../customer/server/public';
+import { findProduct } from '../../product/server/public';
 import { computeTotals, MAX_AMOUNT } from '../calc';
 import type { TInvoiceAction, TInvoiceRequest, TInvoiceStatus } from '../contracts';
 import { invoiceRepository } from './repository';
@@ -176,7 +176,7 @@ export class InvoiceService {
 		}
 
 		const productIds = [...new Set(data.items.flatMap((item) => (item.product_id ? [item.product_id] : [])))];
-		const products = await Promise.all(productIds.map((id) => productRepository.findById(id)));
+		const products = await Promise.all(productIds.map((id) => findProduct(id)));
 		if (products.some((product) => !product)) {
 			throw new NotFoundError('Product');
 		}
@@ -224,7 +224,7 @@ export class InvoiceService {
 	}
 
 	private async requireCustomer(id: string) {
-		const customer = await customerRepository.findById(id);
+		const customer = await findCustomer(id);
 
 		if (!customer) {
 			throw new NotFoundError('Customer');

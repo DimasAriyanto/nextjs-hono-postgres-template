@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_AMOUNT } from '../invoice/calc';
+import { MAX_AMOUNT } from '../invoice/contracts';
 
 // ============================================
 // REQUEST SCHEMAS

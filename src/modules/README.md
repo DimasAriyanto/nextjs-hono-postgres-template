@@ -35,7 +35,9 @@ outside it still imports from it.
 ├── sitemap.ts      default export: the module's addresses for /sitemap.xml (optional)
 ├── contracts.ts    Zod schemas and types shared by server and UI
 ├── server/         schema, repository, service, controller, validator, routes, seed (optional)
+│   └── public.ts   what the server code of other modules may use
 ├── ui/             apis, hooks, components
+│   └── public.ts   what the screens of other modules may use
 ├── pages/          page components, mounted into src/app by module:sync
 └── tests/          `*.test.ts`, run by `npm test` (optional)
 ```
@@ -45,6 +47,9 @@ outside it still imports from it.
 - `_generated/` and the generated `page.tsx` files are written by the script. Do not edit them; commit them.
 - Without a module that has something to show at `/`, the front door opens the admin.
 - `ui/`, `contracts.ts`, `widgets.ts`, `home.tsx`, `site.ts` and `sitemap.ts` must not import server code (enforced by ESLint).
+- A module imports only `contracts.ts`, `server/public.ts` and `ui/public.ts` of another module (enforced by ESLint).
+  Add what you need there; a module that nothing uses needs neither `public.ts`. The one exception is a
+  `server/schema.ts`, which imports another module's `server/schema.ts` for its foreign keys.
 - `server/schema.ts` must use relative imports for other tables, because drizzle-kit does not resolve `@/`.
 - A module that imports from another module lists it in `dependsOn`.
 - A module never imports from a module that depends on it. To let an add-on change its behaviour,

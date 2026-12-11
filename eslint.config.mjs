@@ -1,5 +1,6 @@
 import nextCoreWebVitals from 'eslint-config-next/core-web-vitals';
 import nextTypescript from 'eslint-config-next/typescript';
+import moduleBoundaries from './scripts/eslint-module-boundaries.mjs';
 
 const eslintConfig = [
 	...nextCoreWebVitals,
@@ -10,6 +11,11 @@ const eslintConfig = [
 		rules: {
 			'no-restricted-imports': ['error', { patterns: ['@/server', '@/server/**', '**/server/**'] }],
 		},
+	},
+	{
+		files: ['src/modules/**/*.{ts,tsx}'],
+		plugins: { modules: { rules: { boundaries: moduleBoundaries } } },
+		rules: { 'modules/boundaries': 'error' },
 	},
 	{
 		ignores: ['node_modules/**', '.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'module-store/**', 'reference/**'],

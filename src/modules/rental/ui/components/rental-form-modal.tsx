@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { formatCurrency } from '@/libs/currency';
 import dayjs, { getAppCurrency, getAppTimezone } from '@/libs/dayjs';
 import { getErrorMessage, toastMutationError } from '@/libs/toast';
-import { computeTotals } from '@/modules/invoice/calc';
+import { computeTotals } from '@/modules/invoice/contracts';
 import { addDays, daysBetween } from '@/modules/rental/availability';
 import { MAX_DAYS, rentalRequestSchema, type TRental } from '@/modules/rental/contracts';
 import { useCustomerOptions, useFreeStock, useRental, useSaveRental, useUnits } from '@/modules/rental/ui/hooks/use-rental';

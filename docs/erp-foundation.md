@@ -18,7 +18,7 @@ Prinsip:
 | Pekerjaan | Isi | Selesai bila |
 |---|---|---|
 | Scaffold | `npm run module:new <nama>` membuat modul CRUD lengkap dengan tes | Modul hasil scaffold lolos tes tanpa diubah |
-| Pintu masuk modul | Tiap modul punya `server/public.ts`; modul lain hanya boleh mengimpor dari sana (dijaga ESLint) | `invoice`, `rental`, `appointment`, `payment` tidak lagi mengimpor repository modul lain |
+| Pintu masuk modul | Modul yang dipakai modul lain punya `server/public.ts` (dan `ui/public.ts` untuk layar); selain itu hanya `contracts.ts` yang boleh diimpor, ditambah `server/schema.ts` antar schema untuk foreign key (dijaga ESLint) | `invoice`, `rental`, `appointment`, `payment` tidak lagi mengimpor repository modul lain |
 | Kejadian antar modul | Modul mendaftarkan penangan, misalnya saat invoice terbit; berjalan dalam transaksi yang sama | Pola `invoice/server/settlement.ts` jadi pola umum |
 | Versi dan upgrade | `version` di `module.json`, skrip di `upgrades/`, tercatat di tabel `module_versions`, dijalankan `npm run db:upgrade` | Project lama yang memasang modul versi baru mendapat perubahan datanya |
 
