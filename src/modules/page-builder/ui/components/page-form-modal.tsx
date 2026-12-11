@@ -13,20 +13,20 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { CONTENT_LOCALES, DEFAULT_CONTENT_LOCALE, type TContentLocale } from '@/contracts';
 import { getErrorMessage, toastMutationError } from '@/libs/toast';
 import { slugify } from '@/libs/string';
-import { createPageSchema, type TPage, type TPageSummary } from '@/modules/page-builder/contracts';
+import { createPageSchema, type TPage, type TPageEntry } from '@/modules/page-builder/contracts';
 import { useCreatePage, useUpdatePage } from '@/modules/page-builder/ui/hooks/use-page';
 
 interface PageFormModalProps {
 	isOpen: boolean;
 	onClose: () => void;
 	/** `null` opens the form in create mode */
-	page: TPageSummary | null;
+	page: TPageEntry | null;
 	onCreated?: (page: TPage) => void;
 }
 
 const LOCALE_LABELS: Record<TContentLocale, string> = { id: 'Indonesia', en: 'English' };
 
-const toFormValues = (page: TPageSummary | null) => ({
+const toFormValues = (page: TPageEntry | null) => ({
 	title: page?.title ?? '',
 	slug: page?.slug ?? '',
 	locale: (page?.locale ?? DEFAULT_CONTENT_LOCALE) as TContentLocale,

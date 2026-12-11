@@ -9,6 +9,7 @@ import {
 	createCollectionSchema,
 	createPageSchema,
 	createPostSchema,
+	createTranslationSchema,
 	folderSchema,
 	savePageDocumentSchema,
 	updateAssetSchema,
@@ -64,6 +65,12 @@ const entryController = <TCreate extends { title: string; locale: 'id' | 'en' },
 		const data = await body(c, savePageDocumentSchema);
 
 		return response.ok(c, await service.saveDocument(paramId(c), { ...data, updated_by: userId(c) }), `${noun} saved`);
+	},
+
+	async translate(c: Context) {
+		const { locale } = await body(c, createTranslationSchema);
+
+		return response.created(c, await service.createTranslation(paramId(c), locale, userId(c)), `${noun} version created`);
 	},
 
 	async publish(c: Context) {

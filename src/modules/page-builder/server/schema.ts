@@ -39,6 +39,8 @@ export const PagesTable = pgTable(
 		/** Posts are built, saved and published exactly like pages */
 		type: pageTypeEnum('type').notNull().default('page'),
 		locale: t.varchar('locale', { length: 10 }).notNull(),
+		/** The same content in other languages carries the same value */
+		translation_group: t.uuid('translation_group').defaultRandom().notNull(),
 		title: t.varchar('title', { length: 200 }).notNull(),
 		slug: t.varchar('slug', { length: 120 }).notNull(),
 		category_id: t.uuid('category_id').references(() => CategoriesTable.id, { onDelete: 'set null' }),
@@ -58,6 +60,7 @@ export const PagesTable = pgTable(
 	},
 	(table) => [
 		t.uniqueIndex('pages_type_locale_slug_idx').on(table.type, table.locale, table.slug),
+		t.uniqueIndex('pages_translation_locale_idx').on(table.translation_group, table.locale),
 		// One home page per language
 		t.uniqueIndex('pages_home_locale_idx').on(table.locale).where(sql`${table.is_home}`),
 	],

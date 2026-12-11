@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, ilike, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/server/databases/client';
 import type { TContentStatus, TEntryType } from '../contracts';
 import { CategoriesTable, PagesTable, PageVersionsTable, type TInsertPage } from './schema';
@@ -28,31 +28,54 @@ const isLive = (type: TEntryType) =>
 
 const publishedVersion = and(eq(PageVersionsTable.page_id, PagesTable.id), eq(PageVersionsTable.version, PagesTable.published_version));
 
+const summary = {
+	id: PagesTable.id,
+	type: PagesTable.type,
+	locale: PagesTable.locale,
+	translation_group: PagesTable.translation_group,
+	title: PagesTable.title,
+	slug: PagesTable.slug,
+	category_id: PagesTable.category_id,
+	category_name: CategoriesTable.name,
+	cover_url: PagesTable.cover_url,
+	is_home: PagesTable.is_home,
+	status: PagesTable.status,
+	seo_description: PagesTable.seo_description,
+	published_at: PagesTable.published_at,
+	updated_at: PagesTable.updated_at,
+};
+
 export const pageRepository = {
-	/** Without the document, which can be large */
-	async findAll({ page, limit, ...filter }: TEntryFilter & { page: number; limit: number }) {
-		return db
-			.select({
-				id: PagesTable.id,
-				type: PagesTable.type,
-				locale: PagesTable.locale,
-				title: PagesTable.title,
-				slug: PagesTable.slug,
-				category_id: PagesTable.category_id,
-				category_name: CategoriesTable.name,
-				cover_url: PagesTable.cover_url,
-				is_home: PagesTable.is_home,
-				status: PagesTable.status,
-				seo_description: PagesTable.seo_description,
-				published_at: PagesTable.published_at,
-				updated_at: PagesTable.updated_at,
-			})
+	/** The groups of one page of the list: a content counts once, whatever its languages */
+	async findGroups({ page, limit, ...filter }: TEntryFilter & { page: number; limit: number }) {
+		const rows = await db
+			.select({ group: PagesTable.translation_group })
 			.from(PagesTable)
-			.leftJoin(CategoriesTable, eq(CategoriesTable.id, PagesTable.category_id))
 			.where(buildFilter(filter))
-			.orderBy(desc(PagesTable.is_home), desc(PagesTable.updated_at))
+			.groupBy(PagesTable.translation_group)
+			.orderBy(sql`bool_or(${PagesTable.is_home}) desc`, sql`max(${PagesTable.updated_at}) desc`)
 			.limit(limit)
 			.offset((page - 1) * limit);
+
+		return rows.map((row) => row.group);
+	},
+
+	async countGroups(filter: TEntryFilter = {}) {
+		const [result] = await db.select({ total: countDistinct(PagesTable.translation_group) }).from(PagesTable).where(buildFilter(filter));
+
+		return result.total;
+	},
+
+	/** Every language of the groups, without the documents, which can be large */
+	async findByGroups(groups: string[]) {
+		if (groups.length === 0) return [];
+
+		return db
+			.select(summary)
+			.from(PagesTable)
+			.leftJoin(CategoriesTable, eq(CategoriesTable.id, PagesTable.category_id))
+			.where(inArray(PagesTable.translation_group, groups))
+			.orderBy(asc(PagesTable.locale));
 	},
 
 	async count(filter: TEntryFilter = {}) {
@@ -82,6 +105,31 @@ export const pageRepository = {
 			.limit(1);
 
 		return page;
+	},
+
+	/** The content at this address in another language, which does not have `locale` yet */
+	async findTwinGroup(type: TEntryType, locale: string, slug: string) {
+		const rows = await db
+			.select({ group: PagesTable.translation_group })
+			.from(PagesTable)
+			.where(and(eq(PagesTable.type, type), eq(PagesTable.slug, slug), ne(PagesTable.locale, locale)))
+			.orderBy(asc(PagesTable.locale));
+
+		for (const { group } of rows) {
+			const members = await this.findByGroups([group]);
+			if (!members.some((member) => member.locale === locale)) return group;
+		}
+	},
+
+	/** The home page of a language, published or not */
+	async findHomeId(locale: string) {
+		const [page] = await db
+			.select({ id: PagesTable.id })
+			.from(PagesTable)
+			.where(and(eq(PagesTable.locale, locale), eq(PagesTable.is_home, true)))
+			.limit(1);
+
+		return page?.id;
 	},
 
 	/** Takes the home flag away from every other page of the language */
@@ -135,11 +183,12 @@ export const pageRepository = {
 		await executor.insert(PageVersionsTable).values(data);
 	},
 
-	/** The published copy of the home page or of a slug, in every language that has one */
-	async findPublished(type: TEntryType, target: { slug: string } | { home: true }) {
+	/** The published copy of the home page, of a slug or of a group, in every language that has one */
+	async findPublished(type: TEntryType, target: { slug: string } | { home: true } | { group: string }) {
 		return db
 			.select({
 				id: PagesTable.id,
+				translation_group: PagesTable.translation_group,
 				title: PageVersionsTable.title,
 				seo_description: PageVersionsTable.seo_description,
 				document: PageVersionsTable.document,
@@ -156,7 +205,12 @@ export const pageRepository = {
 			.from(PagesTable)
 			.innerJoin(PageVersionsTable, publishedVersion)
 			.leftJoin(CategoriesTable, eq(CategoriesTable.id, PagesTable.category_id))
-			.where(and(isLive(type), 'slug' in target ? eq(PagesTable.slug, target.slug) : eq(PagesTable.is_home, true)))
+			.where(
+				and(
+					isLive(type),
+					'slug' in target ? eq(PagesTable.slug, target.slug) : 'group' in target ? eq(PagesTable.translation_group, target.group) : eq(PagesTable.is_home, true),
+				),
+			)
 			.orderBy(PagesTable.locale);
 	},
 

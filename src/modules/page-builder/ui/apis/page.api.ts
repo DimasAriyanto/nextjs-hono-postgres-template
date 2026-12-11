@@ -58,6 +58,12 @@ export async function savePageDocument(type: TEntryType, id: string, data: TSave
 	);
 }
 
+export async function createTranslation(type: TEntryType, id: string, locale: TContentLocale): Promise<ApiSuccessResponse<TPage>> {
+	const args = { param: { id }, json: { locale } } as { param: { id: string } };
+
+	return handleResponse<TPage>(entries(type)[':id'].translations.$post(args as Parameters<ReturnType<typeof entries>[':id']['translations']['$post']>[0]));
+}
+
 export async function publishPage(type: TEntryType, id: string): Promise<ApiSuccessResponse<TPage>> {
 	return handleResponse<TPage>(entries(type)[':id'].publish.$post({ param: { id } }));
 }
@@ -94,15 +100,15 @@ export async function getPublicHomePage(locale: TContentLocale): Promise<TPublic
 	return data;
 }
 
-export async function getPublicPage(slug: string, locale: TContentLocale): Promise<TPublicPage | null> {
+export async function getPublicPage(slug: string, locale?: TContentLocale): Promise<TPublicPage | null> {
 	// The client types only the path parameter, the query is passed through all the same
-	const args = { param: { slug }, query: { locale } } as { param: { slug: string } };
+	const args = { param: { slug }, query: locale ? { locale } : {} } as { param: { slug: string } };
 
 	return orNull(handleResponse<TPublicPage>(pages().public.slug[':slug'].$get(args)));
 }
 
-export async function getPublicPost(slug: string, locale: TContentLocale): Promise<TPublicPost | null> {
-	const args = { param: { slug }, query: { locale } } as { param: { slug: string } };
+export async function getPublicPost(slug: string, locale?: TContentLocale): Promise<TPublicPost | null> {
+	const args = { param: { slug }, query: locale ? { locale } : {} } as { param: { slug: string } };
 
 	return orNull(handleResponse<TPublicPost>(client.api.v1.posts.public.slug[':slug'].$get(args)));
 }

@@ -2,6 +2,7 @@ import { idParamSchema } from '@/contracts/common';
 import {
 	blockDataSchema,
 	createAssetSchema,
+	createTranslationSchema,
 	createCategorySchema,
 	createCollectionSchema,
 	createPageSchema,
@@ -41,6 +42,7 @@ export const updateCollectionRequest = validateJson(updateCollectionSchema);
 export const folderRequest = validateJson(folderSchema);
 export const createAssetRequest = validateJson(createAssetSchema);
 export const updateAssetRequest = validateJson(updateAssetSchema);
+export const translationRequest = validateJson(createTranslationSchema);
 export const publicPageQuery = validateQuery(publicPageQuerySchema);
 export const publicListQuery = validateQuery(publicListQuerySchema);
 export const pageIdParam = validateParam(idParamSchema);

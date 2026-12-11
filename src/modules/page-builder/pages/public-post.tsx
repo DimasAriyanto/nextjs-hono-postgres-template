@@ -1,8 +1,8 @@
 import { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { getContentLocale } from '@/features/setting/apis/get-content-locale';
+import { notFound, redirect } from 'next/navigation';
+import { getChosenLocale } from '@/features/setting/apis/get-chosen-locale';
 import { getSettings } from '@/features/setting/apis/setting.api';
 import dayjs from '@/libs/dayjs';
 import { getAppUrl, toJsonLdScript } from '@/libs/seo';
@@ -15,7 +15,7 @@ import { formatDay, PostCards } from '@/modules/page-builder/ui/components/rende
 type TProps = { params: Promise<{ slug: string }> };
 
 // Shared by the metadata and the page, so one visit asks the API once
-const loadPost = cache(async (slug: string) => getPublicPost(slug, await getContentLocale()));
+const loadPost = cache(async (slug: string) => getPublicPost(slug, await getChosenLocale()));
 
 export async function generateMetadata({ params }: TProps): Promise<Metadata> {
 	const post = await loadPost((await params).slug);
@@ -53,8 +53,11 @@ function articleJsonLd(post: TPublicPost, siteName: string) {
 }
 
 export default async function PublicPostPage({ params }: TProps) {
-	const post = await loadPost((await params).slug);
+	const { slug } = await params;
+	const post = await loadPost(slug);
 	if (!post) notFound();
+	// The version in the visitor's language lives elsewhere
+	if (post.slug !== slug) redirect(`/posts/${post.slug}`);
 
 	const { data: settings } = await getSettings();
 	const en = post.locale === 'en';

@@ -251,7 +251,9 @@ test('undo and redo step through changes, merging quick typing', () => {
 });
 
 test('the demo pages pass validation', async () => {
-	for (const page of await ok('GET', '/pages?limit=100')) await ok('DELETE', `/pages/${page.id}`);
+	for (const entry of await ok('GET', '/pages?limit=100')) {
+		for (const version of entry.translations) await ok('DELETE', `/pages/${version.id}`);
+	}
 	const result = await seed();
 	assert.match(result, /3 pages/);
 	// The pages the footer links to
@@ -264,4 +266,53 @@ test('the demo pages pass validation', async () => {
 		const { document } = await ok('GET', `/pages/${summary.id}`);
 		assert.equal(pageDocumentSchema.safeParse(document).error, undefined, summary.slug);
 	}
+});
+
+test('a page and its other language are one entry of the list', async () => {
+	const document = { sections: [{ id: 's1', settings: { background: 'none', padding: 'md', width: 'contained' }, columns: [{ id: 'c1', width: { desktop: 12, tablet: 12, mobile: 12 }, elements: [{ id: 'e1', type: 'heading', settings: { align: 'left' }, content: { text: 'Kami', level: 1 } }] }] }] };
+	const original = await ok('POST', '/pages', { title: 'Profil', locale: 'id', is_home: false });
+	await ok('PUT', `/pages/${original.id}/document`, { revision: original.revision, document });
+	await ok('POST', `/pages/${original.id}/publish`);
+
+	// The copy is a draft with the same content, ready to be translated
+	const copy = await ok('POST', `/pages/${original.id}/translations`, { locale: 'en' });
+	assert.deepEqual([copy.locale, copy.slug, copy.status, copy.document.sections.length], ['en', 'profil', 'draft', 1]);
+	await fails('POST', `/pages/${original.id}/translations`, { locale: 'en' }, 400, /already has a version/);
+	await fails('PUT', `/pages/${copy.id}`, { locale: 'id', slug: 'lain' }, 400, /already has a version/);
+
+	const listed = await ok('GET', '/pages?search=profil');
+	assert.equal(listed.length, 1);
+	assert.deepEqual(listed[0].translations.map((version: { locale: string }) => version.locale), ['en', 'id']);
+	assert.equal(listed[0].locale, 'id');
+
+	// Under an address of its own, either one leads to the visitor's version
+	await ok('PUT', `/pages/${copy.id}`, { slug: 'about-profile', title: 'Profile' });
+	await ok('POST', `/pages/${copy.id}/publish`);
+	const shown = async (slug: string, locale?: string) => (await call('GET', `/pages/public/slug/${slug}${locale ? `?locale=${locale}` : ''}`)).data.slug;
+	assert.equal(await shown('profil', 'en'), 'about-profile');
+	assert.equal(await shown('about-profile', 'id'), 'profil');
+	// Without a language chosen, the address says which one is meant
+	assert.equal(await shown('about-profile'), 'about-profile');
+	assert.equal(await shown('profil'), 'profil');
+
+	// An unpublished version is not led to
+	await ok('POST', `/pages/${copy.id}/unpublish`);
+	assert.equal(await shown('profil', 'en'), 'profil');
+
+	await ok('DELETE', `/pages/${copy.id}`);
+	assert.equal((await ok('GET', '/pages?search=profil'))[0].translations.length, 1);
+
+	// Made by hand with the same address, it still belongs to it
+	await ok('POST', '/pages', { title: 'Profile', slug: 'profil', locale: 'en', is_home: false });
+	assert.equal((await ok('GET', '/pages?search=profil'))[0].translations.length, 2);
+});
+
+test('the version of a post takes the category of its language', async () => {
+	const category = (name: string, locale: string) => ok('POST', '/post-categories', { name, slug: 'cerita', locale, is_active: true });
+	const id = await category('Cerita', 'id');
+	const en = await category('Stories', 'en');
+	const post = await ok('POST', '/posts', { title: 'Kisah', category_id: id.id, locale: 'id', seo_description: 'Sebuah kisah' });
+
+	const copy = await ok('POST', `/posts/${post.id}/translations`, { locale: 'en' });
+	assert.deepEqual([copy.category_id, copy.seo_description, copy.translations.length], [en.id, 'Sebuah kisah', 2]);
 });
