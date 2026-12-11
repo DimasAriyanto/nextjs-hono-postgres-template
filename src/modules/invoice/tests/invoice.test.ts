@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
+import { ConflictError } from '@/server/errors';
 import { call, createUser, daysFromToday, fails, ok } from '../../../../tests/helpers';
+import { invoiceStatusChanged } from '../server/public';
 
 let customer: { id: string };
 const draft = (overrides: object = {}) => ({
@@ -92,4 +94,26 @@ test('permissions', async () => {
 	const viewer = await createUser('invoice-viewer', ['menu.invoice.view']);
 	assert.equal((await call('GET', '/invoices', undefined, viewer)).status, 200);
 	assert.equal((await call('POST', '/invoices', draft(), viewer)).status, 403);
+});
+
+test('other modules hear of status changes', async () => {
+	const heard: string[] = [];
+	const stop = invoiceStatusChanged.on('test', (_, { invoice, from }) => heard.push(`${from}>${invoice.status}`));
+	const invoice = await ok('POST', '/invoices', draft());
+	await act(invoice.id, 'issue');
+	await act(invoice.id, 'void');
+	stop();
+	assert.deepEqual(heard, ['draft>issued', 'issued>void']);
+});
+
+test('a listener can refuse a change, which undoes it', async () => {
+	const invoice = await ok('POST', '/invoices', draft());
+	const stop = invoiceStatusChanged.on('test', () => {
+		throw new ConflictError('Not allowed by a listener');
+	});
+	await fails('POST', `/invoices/${invoice.id}/actions`, { action: 'issue' }, 400, /Not allowed by a listener/);
+	stop();
+	const after = await ok('GET', `/invoices/${invoice.id}`);
+	assert.equal(after.status, 'draft');
+	assert.equal(after.number, null);
 });

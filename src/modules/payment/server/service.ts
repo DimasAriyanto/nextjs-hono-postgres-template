@@ -1,10 +1,11 @@
+import type { TTransaction } from '@/server/events';
 import { db } from '@/server/databases/client';
 import { ConflictError, NotFoundError, ValidationError } from '@/server/errors';
 import { settingService } from '@/server/services';
 import dayjs, { todayIn } from '@/libs/dayjs';
 import { blankToNull } from '@/libs/string';
 import { currencyDecimals } from '../../invoice/contracts';
-import { lockInvoice, setInvoiceStatus, type TTransaction } from '../../invoice/server/public';
+import { lockInvoice, setInvoiceStatus } from '../../invoice/server/public';
 import type { TPaymentMethod, TPaymentRequest } from '../contracts';
 import { paymentRepository } from './repository';
 

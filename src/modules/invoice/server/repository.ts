@@ -11,7 +11,8 @@ import {
 	type TSelectInvoice,
 } from './schema';
 import type { TInvoiceStatus } from '../contracts';
-import type { TTransaction } from './settlement';
+import type { TTransaction } from '@/server/events';
+import { invoiceStatusChanged } from './events';
 
 type TFilter = { search?: string; status?: TInvoiceStatus };
 type TNewItem = Omit<TInsertInvoiceItem, 'invoice_id'>;
@@ -116,6 +117,7 @@ export class InvoiceRepository {
 				})
 				.where(eq(InvoicesTable.id, id))
 				.returning();
+			await invoiceStatusChanged.emit(tx, { invoice, from: draft.status });
 
 			return invoice;
 		});
@@ -143,12 +145,15 @@ export class InvoiceRepository {
 		return invoice;
 	}
 
+	/** Every change of status after issuing goes through here, so listeners hear of all of them */
 	async setStatus(tx: TTransaction, id: string, data: Partial<TInsertInvoice>) {
+		const current = await this.lock(tx, id);
 		const [invoice] = await tx
 			.update(InvoicesTable)
 			.set({ ...data, updated_at: now() })
 			.where(eq(InvoicesTable.id, id))
 			.returning();
+		if (current && invoice.status !== current.status) await invoiceStatusChanged.emit(tx, { invoice, from: current.status });
 
 		return invoice;
 	}

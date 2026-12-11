@@ -1,8 +1,6 @@
 import type { TMenuPermissionKey } from '@/constants/permissions';
-import type { db } from '@/server/databases/client';
+import type { TTransaction } from '@/server/events';
 import type { TInvoiceAction } from '../contracts';
-
-export type TTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export type TManualAction = Exclude<TInvoiceAction, 'issue'>;
 

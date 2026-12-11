@@ -4,7 +4,6 @@ import type { TModuleSeed } from '@/types/module';
 import { listIssuedInvoices } from '../../invoice/server/public';
 import { paymentRepository } from './repository';
 import { paymentService } from './service';
-import './settlement';
 
 const seed: TModuleSeed = async () => {
 	if ((await paymentRepository.count({})) > 0) return 'skipped, already has data';
