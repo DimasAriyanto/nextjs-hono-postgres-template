@@ -88,9 +88,9 @@ export async function uploadToLibrary(file: File, folderId: string | null) {
 
 // ---------- public ----------
 
-export type TPostListing = { posts: TPostCard[]; total: number; pages: number; category: string | null };
+export type TPostListing = { posts: TPostCard[]; total: number; pages: number; category: string | null; category_slug: string | null };
 
-export async function getPublicPosts(params: { locale: TContentLocale; category?: string; page?: number }) {
+export async function getPublicPosts(params: { locale?: TContentLocale; category?: string; page?: number }) {
 	const args = { query: query(params) } as unknown as { query: Record<string, string> };
 
 	return (await handleResponse<TPostListing>(client.api.v1.posts.public.$get(args))).data;

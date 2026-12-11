@@ -272,7 +272,11 @@ const categoryFields = {
 	is_active: z.boolean(),
 };
 
-export const createCategorySchema = z.object(categoryFields);
+export const createCategorySchema = z.object({
+	...categoryFields,
+	/** The category this one is the other language of */
+	translation_of: z.string().uuid().optional(),
+});
 export type TCreateCategoryRequest = z.infer<typeof createCategorySchema>;
 export const updateCategorySchema = z.object(categoryFields).partial();
 export type TUpdateCategoryRequest = z.infer<typeof updateCategorySchema>;
@@ -280,6 +284,8 @@ export type TUpdateCategoryRequest = z.infer<typeof updateCategorySchema>;
 export type TCategory = {
 	id: string;
 	locale: string;
+	/** Shared by the versions of one category in different languages */
+	translation_group: string;
 	parent_id: string | null;
 	name: string;
 	slug: string;

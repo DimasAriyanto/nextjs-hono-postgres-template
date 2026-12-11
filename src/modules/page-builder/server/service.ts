@@ -126,9 +126,11 @@ class EntryService {
 		const slug = (await pageRepository.findBySlug(this.type, locale, source.slug)) ? `${source.slug.slice(0, 110)}-${locale}` : source.slug;
 		await this.assertSlugAvailable(locale, slug);
 
-		// A category belongs to one language: take the one with the same address, if there is one
+		// A category belongs to one language: take its version in the new one, else the one with the same address
 		const category = source.category_id ? await categoryRepository.findById(source.category_id) : undefined;
-		const twin = category ? await categoryRepository.findBySlug(locale, category.slug) : undefined;
+		const twin = category
+			? ((await categoryRepository.findInLocale(category.id, locale)) ?? (await categoryRepository.findBySlug(locale, category.slug)))
+			: undefined;
 
 		const page = await pageRepository.create({
 			type: this.type,
@@ -351,11 +353,27 @@ export const pageService = new EntryService('page', 'Page');
 export const postService = new EntryService('post', 'Post');
 
 /** The published posts of a language, with the category they were filtered by */
-export async function listPublicPosts({ locale = DEFAULT_CONTENT_LOCALE, category, page = 1, limit = 9 }: { locale?: string; category?: string; page?: number; limit?: number }) {
-	const chosen = category ? await categoryRepository.findBySlug(locale, category) : undefined;
-	if (category && !chosen) return { posts: [] as TPostCard[], total: 0, pages: 0, category: null };
+/**
+ * The category an address means for a visitor. Like a page, an address of another language
+ * leads to the version in the chosen one, and without a choice it is shown as it is.
+ */
+async function findListedCategory(slug: string, locale?: string) {
+	const matches = await categoryRepository.findAllBySlug(slug);
+	const exact = matches.find((row) => row.locale === (locale ?? DEFAULT_CONTENT_LOCALE));
+	if (exact) return exact;
 
-	const { rows, total } = await pageRepository.findPublishedPosts({ locale, category_id: chosen?.id, limit, offset: (page - 1) * limit });
+	const [other] = matches;
+	if (!other || !locale) return other;
 
-	return { posts: rows.map(toPostCard), total, pages: Math.ceil(total / limit), category: chosen?.name ?? null };
+	return categoryRepository.findInLocale(other.id, locale);
+}
+
+export async function listPublicPosts({ locale, category, page = 1, limit = 9 }: { locale?: string; category?: string; page?: number; limit?: number }) {
+	const chosen = category ? await findListedCategory(category, locale) : undefined;
+	if (category && !chosen) return { posts: [] as TPostCard[], total: 0, pages: 0, category: null, category_slug: null };
+
+	const language = chosen?.locale ?? locale ?? DEFAULT_CONTENT_LOCALE;
+	const { rows, total } = await pageRepository.findPublishedPosts({ locale: language, category_id: chosen?.id, limit, offset: (page - 1) * limit });
+
+	return { posts: rows.map(toPostCard), total, pages: Math.ceil(total / limit), category: chosen?.name ?? null, category_slug: chosen?.slug ?? null };
 }

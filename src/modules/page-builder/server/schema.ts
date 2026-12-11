@@ -21,6 +21,8 @@ export const CategoriesTable = pgTable(
 	{
 		id: t.uuid('id').defaultRandom().primaryKey(),
 		locale: t.varchar('locale', { length: 10 }).notNull(),
+		// The same value for the versions of one category in different languages
+		translation_group: t.uuid('translation_group').defaultRandom().notNull(),
 		parent_id: t.uuid('parent_id').references((): t.AnyPgColumn => CategoriesTable.id, { onDelete: 'set null' }),
 		name: t.varchar('name', { length: 180 }).notNull(),
 		slug: t.varchar('slug', { length: 200 }).notNull(),
@@ -28,7 +30,10 @@ export const CategoriesTable = pgTable(
 		is_active: t.boolean('is_active').notNull().default(true),
 		...stamps,
 	},
-	(table) => [t.uniqueIndex('content_categories_locale_slug_idx').on(table.locale, table.slug)],
+	(table) => [
+		t.uniqueIndex('content_categories_locale_slug_idx').on(table.locale, table.slug),
+		t.uniqueIndex('content_categories_translation_locale_idx').on(table.translation_group, table.locale),
+	],
 );
 
 /** The draft being edited. Visitors see the copy in `PageVersionsTable` */

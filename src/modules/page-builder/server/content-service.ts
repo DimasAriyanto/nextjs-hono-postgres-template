@@ -15,6 +15,7 @@ import {
 } from '../contracts';
 import { toPublicCollection } from './blocks';
 import { categoryRepository, collectionRepository, mediaRepository } from './content-repository';
+import { pageRepository } from './repository';
 import { resolveSlug } from './service';
 
 // ---------- categories ----------
@@ -43,15 +44,41 @@ async function assertCategorySlug(locale: string, slug: string, excludeId?: stri
 	if (existing && existing.id !== excludeId) throw new ConflictError('Another category already uses this address');
 }
 
+async function assertLanguageFree(group: string, locale: string) {
+	if ((await categoryRepository.findByGroup(group)).some((row) => row.locale === locale)) {
+		throw new ConflictError('This category already has a version in that language');
+	}
+}
+
+async function findTwin(slug: string, locale: string) {
+	for (const match of await categoryRepository.findAllBySlug(slug)) {
+		if (!(await categoryRepository.findByGroup(match.translation_group)).some((row) => row.locale === locale)) return match;
+	}
+}
+
 export const categoryService = {
 	getAll: (filter: { locale?: string; search?: string }) => categoryRepository.findAll(filter),
 
-	async create(data: TCreateCategoryRequest & { created_by?: string }) {
+	async create({ translation_of, ...data }: TCreateCategoryRequest & { created_by?: string }) {
 		const slug = data.slug || resolveSlug(undefined, data.name, baseSlugSchema);
+		const named = translation_of ? await findCategory(translation_of) : undefined;
+		if (named) await assertLanguageFree(named.translation_group, data.locale);
 		await assertCategorySlug(data.locale, slug);
+		// Without being told, a category with the same address in another language is the same one
+		const source = named ?? (await findTwin(slug, data.locale));
 		await assertParent(data.parent_id, data.locale);
 
-		return categoryRepository.create({ ...data, slug, description: blankToNull(data.description), updated_by: data.created_by });
+		const category = await categoryRepository.create({
+			...data,
+			translation_group: source?.translation_group,
+			slug,
+			description: blankToNull(data.description),
+			updated_by: data.created_by,
+		});
+		// Posts translated before their category was
+		if (source) await pageRepository.adoptCategory(source.id, category.id, category.locale);
+
+		return category;
 	},
 
 	async update(id: string, data: TUpdateCategoryRequest & { updated_by?: string }) {
@@ -59,6 +86,7 @@ export const categoryService = {
 		const locale = data.locale ?? current.locale;
 		const slug = data.slug === undefined ? current.slug : data.slug || resolveSlug(undefined, data.name ?? current.name, baseSlugSchema);
 		await assertCategorySlug(locale, slug, id);
+		if (locale !== current.locale) await assertLanguageFree(current.translation_group, locale);
 		await assertParent(data.parent_id === undefined ? current.parent_id : data.parent_id, locale, id);
 
 		return categoryRepository.update(id, {

@@ -1,4 +1,4 @@
-import { and, asc, count, countDistinct, desc, eq, ilike, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, ilike, inArray, lte, ne, or, sql, isNull } from 'drizzle-orm';
 import { db } from '@/server/databases/client';
 import type { TContentStatus, TEntryType } from '../contracts';
 import { CategoriesTable, PagesTable, PageVersionsTable, type TInsertPage } from './schema';
@@ -215,6 +215,16 @@ export const pageRepository = {
 	},
 
 	/** Newest first, as visitors see them */
+	/** Gives the post versions of a language the category that now exists for it */
+	async adoptCategory(sourceId: string, categoryId: string, locale: string) {
+		const groups = db.select({ group: PagesTable.translation_group }).from(PagesTable).where(eq(PagesTable.category_id, sourceId));
+
+		await db
+			.update(PagesTable)
+			.set({ category_id: categoryId })
+			.where(and(eq(PagesTable.type, 'post'), eq(PagesTable.locale, locale), isNull(PagesTable.category_id), inArray(PagesTable.translation_group, groups)));
+	},
+
 	async findPublishedPosts({ locale, category_id, excludeId, limit, offset = 0 }: { locale: string; category_id?: string; excludeId?: string; limit: number; offset?: number }) {
 		const filter = and(
 			isLive('post'),

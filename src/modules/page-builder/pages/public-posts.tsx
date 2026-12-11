@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { getChosenLocale } from '@/features/setting/apis/get-chosen-locale';
 import { getContentLocale } from '@/features/setting/apis/get-content-locale';
 import { getPublicPosts } from '@/modules/page-builder/ui/apis/content.api';
 import { PostCards } from '@/modules/page-builder/ui/components/render/content';
@@ -15,7 +17,12 @@ export default async function PublicPostsPage({ searchParams }: TProps) {
 	const locale = await getContentLocale();
 	const { category, page } = await searchParams;
 	const current = Math.max(1, Number(page) || 1);
-	const listing = await getPublicPosts({ locale, category, page: current });
+	// A category has an address per language, which says the language until the visitor picks one
+	const listing = await getPublicPosts({ locale: category ? await getChosenLocale() : locale, category, page: current });
+	// The category in the visitor's language lives elsewhere
+	if (category && listing.category_slug && listing.category_slug !== category) {
+		redirect(`/posts?category=${encodeURIComponent(listing.category_slug)}${current > 1 ? `&page=${current}` : ''}`);
+	}
 	const en = locale === 'en';
 	const href = (target: number) => ({ pathname: '/posts', query: { ...(category && { category }), page: target } });
 
