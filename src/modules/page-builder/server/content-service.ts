@@ -115,9 +115,15 @@ class CollectionService {
 
 	async getAll({ page = 1, limit = 10, search, status }: { page?: number; limit?: number; search?: string; status?: TContentStatus }) {
 		const filter = { kind: this.kind, search, status };
-		const [rows, total] = await Promise.all([collectionRepository.findAll({ ...filter, page, limit }), collectionRepository.count(filter)]);
+		const [groups, total] = await Promise.all([collectionRepository.findGroups({ ...filter, page, limit }), collectionRepository.countGroups(filter)]);
+		const versions = groups.length ? await collectionRepository.findByGroups(groups) : [];
+		const data = groups.map((group) => {
+			const translations = versions.filter((row) => row.translation_group === group);
 
-		return { data: rows, meta: { page, limit, total, pages: Math.ceil(total / limit) } };
+			return { ...(translations.find((row) => row.locale === DEFAULT_CONTENT_LOCALE) ?? translations[0]), translations };
+		});
+
+		return { data, meta: { page, limit, total, pages: Math.ceil(total / limit) } };
 	}
 
 	async getById(id: string) {
@@ -127,11 +133,22 @@ class CollectionService {
 		return row;
 	}
 
-	async create(data: TCreateCollectionRequest & { created_by?: string }) {
+	async create({ translation_of, ...data }: TCreateCollectionRequest & { created_by?: string }) {
 		const slug = data.slug || resolveSlug(undefined, data.title, baseSlugSchema);
+		const named = translation_of ? await this.getById(translation_of) : undefined;
+		if (named) await this.assertLanguageFree(named.translation_group, data.locale);
 		await this.assertSlug(data.locale, slug);
+		// Without being told, a collection with the same address in another language is the same one
+		const source = named ?? (await this.findTwin(slug, data.locale));
 
-		return collectionRepository.create({ ...data, kind: this.kind, slug, ...this.optional(data), updated_by: data.created_by });
+		return collectionRepository.create({
+			...data,
+			kind: this.kind,
+			translation_group: source?.translation_group,
+			slug,
+			...this.optional(data),
+			updated_by: data.created_by,
+		});
 	}
 
 	async update(id: string, data: TUpdateCollectionRequest & { updated_by?: string }) {
@@ -139,6 +156,7 @@ class CollectionService {
 		const locale = data.locale ?? current.locale;
 		const slug = data.slug === undefined ? current.slug : data.slug || resolveSlug(undefined, data.title ?? current.title, baseSlugSchema);
 		await this.assertSlug(locale, slug, id);
+		if (locale !== current.locale) await this.assertLanguageFree(current.translation_group, locale);
 
 		return collectionRepository.update(id, { ...data, slug, ...this.optional(data) });
 	}
@@ -156,9 +174,15 @@ class CollectionService {
 
 	async getPublic(slug: string, locale?: string) {
 		const rows = await collectionRepository.findAll({ kind: this.kind, status: 'published', slug, page: 1, limit: 10 });
-		const found = rows.find((row) => row.locale === locale) ?? rows.find((row) => row.locale === DEFAULT_CONTENT_LOCALE) ?? rows[0];
+		const exact = rows.find((row) => row.locale === locale);
+		const found = exact ?? rows.find((row) => row.locale === DEFAULT_CONTENT_LOCALE) ?? rows[0];
+		if (!found) return null;
+		if (exact || !locale) return toPublicCollection(found);
 
-		return found ? toPublicCollection(found) : null;
+		// The version in the visitor's language, which has an address of its own
+		const versions = await collectionRepository.findByGroups([found.translation_group]);
+
+		return toPublicCollection(versions.find((row) => row.locale === locale && row.status === 'published') ?? found);
 	}
 
 	/** Blank optional inputs are stored as nothing; absent ones are left alone */
@@ -171,6 +195,19 @@ class CollectionService {
 			location: keep(data.location),
 			activity_date: keep(data.activity_date),
 		};
+	}
+
+	private async findTwin(slug: string, locale: string) {
+		for (const match of await collectionRepository.findAll({ kind: this.kind, slug, page: 1, limit: 10 })) {
+			const versions = await collectionRepository.findByGroups([match.translation_group]);
+			if (!versions.some((row) => row.locale === locale)) return match;
+		}
+	}
+
+	private async assertLanguageFree(group: string, locale: string) {
+		if ((await collectionRepository.findByGroups([group])).some((row) => row.locale === locale)) {
+			throw new ConflictError(`This ${this.noun.toLowerCase()} already has a version in that language`);
+		}
 	}
 
 	private async assertSlug(locale: string, slug: string, excludeId?: string) {

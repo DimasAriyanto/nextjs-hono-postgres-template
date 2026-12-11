@@ -44,7 +44,11 @@ export async function resolveBlocks(document: TPageDocument, locale: string): Pr
 			if (!kind || !isId(collectionId)) return;
 
 			const row = await collectionRepository.findById(kind, collectionId);
-			if (row?.status === 'published') data[id] = { collection: toPublicCollection(row) };
+			if (!row) return;
+			// A page copied from another language shows this language's version, once it is published
+			const versions = row.locale === locale ? [] : await collectionRepository.findByGroups([row.translation_group]);
+			const shown = versions.find((item) => item.locale === locale && item.status === 'published') ?? row;
+			if (shown.status === 'published') data[id] = { collection: toPublicCollection(shown) };
 		}),
 	);
 

@@ -56,6 +56,23 @@ export const menuService = {
 		return menuRepository.create({ ...data, description: blankToNull(data.description), items: [], updated_by: data.created_by });
 	},
 
+	/** Starts the menu of a language from the one of another, hidden until it is ready */
+	async createTranslation(id: string, locale: string, userId?: string) {
+		const source = await findGroup(id);
+		await assertFreePlacement(locale, source.placement);
+
+		return menuRepository.create({
+			locale,
+			placement: source.placement,
+			title: source.title,
+			description: source.description,
+			is_active: false,
+			items: await translateItems(source.items, locale),
+			created_by: userId,
+			updated_by: userId,
+		});
+	},
+
 	async update(id: string, data: TUpdateMenuGroupRequest & { updated_by?: string }) {
 		const current = await findGroup(id);
 		await assertFreePlacement(data.locale ?? current.locale, data.placement ?? current.placement, id);
@@ -93,6 +110,47 @@ export const menuService = {
 			.map((item) => ({ id: item.id, title: item.title, url: entryPath(item) }));
 	},
 };
+
+type TVersion = { id: string; translation_group: string; locale: string };
+
+/** For any version of a content, the address of the one to send this visitor to. Contents with no public version are left out */
+function addressesFor<T extends TVersion>(all: TVersion[], publicOnes: T[], locale: string, address: (item: T) => string) {
+	return all.flatMap((item) => {
+		const versions = publicOnes.filter((other) => other.translation_group === item.translation_group);
+		const chosen =
+			versions.find((other) => other.locale === locale) ??
+			versions.find((other) => other.id === item.id) ??
+			versions.find((other) => other.locale === DEFAULT_CONTENT_LOCALE) ??
+			versions[0];
+
+		return chosen ? [[item.id, address(chosen)] as const] : [];
+	});
+}
+
+/** The items of a menu, pointing at the versions of another language where there are some */
+async function translateItems(items: TMenuItem[], locale: string) {
+	const [entries, categories] = await Promise.all([targetRepository.entries(), targetRepository.categories()]);
+	const targets = [
+		...entries.map(({ id, translation_group, locale, title }) => ({ id, translation_group, locale, title })),
+		...categories.map(({ id, translation_group, locale, name }) => ({ id, translation_group, locale, title: name })),
+	];
+
+	const translate = (list: TMenuItem[]): TMenuItem[] =>
+		list.map((item) => {
+			const source = targets.find((target) => target.id === item.target_id);
+			const twin = source && targets.find((target) => target.translation_group === source.translation_group && target.locale === locale);
+
+			return {
+				...item,
+				target_id: twin?.id ?? item.target_id,
+				// A title that was only the target's follows the new target; one written by hand stays to be translated
+				title: twin && item.title === source.title ? twin.title : item.title,
+				children: translate(item.children),
+			};
+		});
+
+	return translate(items);
+}
 
 /** Turns stored items into links. An item whose target is not public is left out, with what is under it */
 function resolveItems(items: TMenuItem[], urls: Map<string, string>, megaMenu: boolean): TSiteLink[] {
@@ -225,19 +283,20 @@ function globalMetadata(fields: TSeoFields | undefined, faviconUrl: string): TSi
 export const siteService = {
 	/** Everything around the content of a public page */
 	async chrome(locale: string = DEFAULT_CONTENT_LOCALE): Promise<TSite> {
-		const [groups, theme, information, entries, categories, globalSeo, settings] = await Promise.all([
+		const [groups, theme, information, entries, allEntries, categories, globalSeo, settings] = await Promise.all([
 			menuRepository.findAll(),
 			siteSettingService.theme(),
 			siteSettingService.information(),
 			targetRepository.liveEntries(),
+			targetRepository.entries(),
 			targetRepository.categories(),
 			seoRepository.find(locale, 'global'),
 			settingService.getSettings(),
 		]);
 
 		const urls = new Map<string, string>([
-			...entries.map((entry) => [entry.id, entryPath(entry)] as const),
-			...categories.filter((item) => item.is_active).map((item) => [item.id, categoryPath(item.slug)] as const),
+			...addressesFor(allEntries, entries, locale, entryPath),
+			...addressesFor(categories, categories.filter((item) => item.is_active), locale, (item) => categoryPath(item.slug)),
 		]);
 
 		// The visitor's language, else the default one

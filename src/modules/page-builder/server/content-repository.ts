@@ -1,5 +1,5 @@
 /** Categories, collections and the media library */
-import { and, asc, count, desc, eq, ilike, isNull, like, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, isNull, like, or, countDistinct, inArray, sql } from 'drizzle-orm';
 import { db } from '@/server/databases/client';
 import type { TContentStatus } from '../contracts';
 import { CategoriesTable, CollectionsTable, MediaAssetsTable, MediaFoldersTable, PagesTable } from './schema';
@@ -97,9 +97,27 @@ export const collectionRepository = {
 			.offset((page - 1) * limit);
 	},
 
-	async count(filter: TCollectionFilter) {
-		const [{ total }] = await db.select({ total: count() }).from(CollectionsTable).where(collectionFilter(filter));
+	/** One row per collection whatever its languages, a match in any of them counting */
+	async findGroups({ page, limit, ...filter }: TCollectionFilter & { page: number; limit: number }) {
+		const rows = await db
+			.select({ group: CollectionsTable.translation_group })
+			.from(CollectionsTable)
+			.where(collectionFilter(filter))
+			.groupBy(CollectionsTable.translation_group)
+			.orderBy(sql`max(${CollectionsTable.activity_date}) desc`, sql`max(${CollectionsTable.updated_at}) desc`)
+			.limit(limit)
+			.offset((page - 1) * limit);
+
+		return rows.map((row) => row.group);
+	},
+
+	async countGroups(filter: TCollectionFilter) {
+		const [{ total }] = await db.select({ total: countDistinct(CollectionsTable.translation_group) }).from(CollectionsTable).where(collectionFilter(filter));
 		return total;
+	},
+
+	findByGroups(groups: string[]) {
+		return db.select().from(CollectionsTable).where(inArray(CollectionsTable.translation_group, groups)).orderBy(asc(CollectionsTable.locale));
 	},
 
 	async findById(kind: TCollectionKind, id: string) {

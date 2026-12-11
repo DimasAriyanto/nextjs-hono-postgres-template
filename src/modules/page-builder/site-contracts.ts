@@ -77,6 +77,9 @@ export type TCreateMenuGroupRequest = z.infer<typeof createMenuGroupSchema>;
 export const updateMenuGroupSchema = z.object(groupFields).partial();
 export type TUpdateMenuGroupRequest = z.infer<typeof updateMenuGroupSchema>;
 
+export const translateMenuGroupSchema = z.object({ locale: z.enum(CONTENT_LOCALES) });
+export type TTranslateMenuGroupRequest = z.infer<typeof translateMenuGroupSchema>;
+
 export const saveMenuItemsSchema = z.object({ revision: z.number().int().min(1), items: menuItemsSchema });
 export type TSaveMenuItemsRequest = z.infer<typeof saveMenuItemsSchema>;
 

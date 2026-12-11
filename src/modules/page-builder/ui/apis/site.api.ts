@@ -7,6 +7,7 @@ import type {
 	TMenuGroup,
 	TMenuReference,
 	TSaveMenuItemsRequest,
+	TTranslateMenuGroupRequest,
 	TSaveSeoRequest,
 	TSeoEntry,
 	TSitemapPath,
@@ -27,6 +28,8 @@ export const getMenuGroup = (id: string) => handleResponse<TMenuGroup>(menus()['
 export const createMenuGroup = (json: TCreateMenuGroupRequest) => handleResponse<TMenuGroup>(menus().$post({ json }));
 export const updateMenuGroup = (id: string, json: TUpdateMenuGroupRequest) =>
 	handleResponse<TMenuGroup>(menus()[':id'].$put({ param: { id }, json } as TWithJson<TUpdateMenuGroupRequest>));
+export const createMenuTranslation = (id: string, json: TTranslateMenuGroupRequest) =>
+	handleResponse<TMenuGroup>(menus()[':id'].translations.$post({ param: { id }, json } as TWithJson<TTranslateMenuGroupRequest>));
 export const saveMenuItems = (id: string, json: TSaveMenuItemsRequest) =>
 	handleResponse<TMenuGroup>(menus()[':id'].items.$put({ param: { id }, json } as TWithJson<TSaveMenuItemsRequest>));
 export const deleteMenuGroup = (id: string) => handleResponse<null>(menus()[':id'].$delete({ param: { id } }));

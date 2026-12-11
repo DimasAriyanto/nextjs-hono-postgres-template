@@ -165,3 +165,29 @@ test('short texts follow the language, with the default one for what is left bla
 	// Without a language, the admin gets the main text
 	assert.equal((await ok('GET', '/settings')).description, 'Deskripsi');
 });
+
+test('a menu of another language starts as a copy, and links follow the visitor', async () => {
+	const page = await publishedPage('Beranda Kami');
+	const menu = await group('footer-secondary');
+	const items = [item('Beranda Kami', { link_type: 'page', target_id: page.id, url: '' }), item('Tulis sendiri', { link_type: 'page', target_id: page.id, url: '' })];
+	await ok('PUT', `/menus/${menu.id}/items`, { revision: menu.revision, items });
+	const links = async (locale: string) => (await chrome(locale)).footer.secondary.map((link: { title: string; href: string }) => [link.title, link.href]);
+
+	const english = await ok('POST', `/pages/${page.id}/translations`, { locale: 'en' });
+	await ok('PUT', `/pages/${english.id}`, { title: 'Our Home', slug: 'our-home' });
+	// The English page is not public yet
+	assert.deepEqual((await links('en')).map((link: string[]) => link[1]), ['/beranda-kami', '/beranda-kami']);
+	await ok('POST', `/pages/${english.id}/publish`);
+	assert.deepEqual((await links('en')).map((link: string[]) => link[1]), ['/our-home', '/our-home']);
+
+	const copy = await ok('POST', `/menus/${menu.id}/translations`, { locale: 'en' });
+	assert.deepEqual([copy.locale, copy.placement, copy.is_active], ['en', 'footer-secondary', false]);
+	assert.deepEqual(copy.items.map((entry: TMenuItem) => [entry.title, entry.target_id]), [['Our Home', english.id], ['Tulis sendiri', english.id]]);
+	await fails('POST', `/menus/${menu.id}/translations`, { locale: 'en' }, 400, /already sits there/);
+
+	// Shown only once it is switched on
+	assert.deepEqual((await links('en')).map((link: string[]) => link[0]), ['Beranda Kami', 'Tulis sendiri']);
+	await ok('PUT', `/menus/${copy.id}`, { is_active: true });
+	assert.deepEqual((await links('en')).map((link: string[]) => link[0]), ['Our Home', 'Tulis sendiri']);
+	assert.deepEqual((await links('id')).map((link: string[]) => link[1]), ['/beranda-kami', '/beranda-kami']);
+});

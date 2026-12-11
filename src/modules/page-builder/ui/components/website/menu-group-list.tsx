@@ -1,13 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import Link from 'next/link';
-import { ListTree, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ListTree, Loader2, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/page-header';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -15,13 +16,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
-import { DEFAULT_CONTENT_LOCALE, type TContentLocale } from '@/contracts';
+import { CONTENT_LOCALES, DEFAULT_CONTENT_LOCALE, type TContentLocale } from '@/contracts';
 import { getErrorMessage, toastMutationError } from '@/libs/toast';
 import { createMenuGroupSchema, MENU_PLACEMENTS, type TMenuGroup, type TMenuPlacement } from '@/modules/page-builder/site-contracts';
 import * as siteApi from '@/modules/page-builder/ui/apis/site.api';
 import { useCan, useContentMutation } from '@/modules/page-builder/ui/hooks/use-content';
 import { useMenuGroups } from '@/modules/page-builder/ui/hooks/use-site';
-import { DeleteDialog, LocaleField } from '../shared';
+import { LanguageMarks } from '../language-marks';
+import { DeleteDialog, LOCALE_LABELS, LocaleField } from '../shared';
 
 export const PLACEMENT_LABELS: Record<TMenuPlacement, string> = {
 	'header-main': 'Header, main menu',
@@ -118,13 +120,22 @@ export function MenuGroupList() {
 	const { data, isLoading, isError } = useMenuGroups();
 	const remove = useContentMutation('menus', (id: string) => siteApi.deleteMenuGroup(id));
 	const groups = data?.data ?? [];
+	const router = useRouter();
+	const translate = useContentMutation('menus', ({ id, locale }: { id: string; locale: TContentLocale }) => siteApi.createMenuTranslation(id, { locale }));
+	// The languages of a menu are the menus of one place on the website
+	const placements = MENU_PLACEMENTS.flatMap((placement) => {
+		const versions = CONTENT_LOCALES.flatMap((locale) => groups.find((item) => item.placement === placement && item.locale === locale) ?? []);
+		const main = versions.find((item) => item.locale === DEFAULT_CONTENT_LOCALE) ?? versions[0];
+
+		return main ? [{ placement, main, versions }] : [];
+	});
 
 	return (
 		<>
 			<PageHeader
 				breadcrumbs={[{ label: 'Dashboard', href: '/gundala-admin/d' }, { label: 'Website' }, { label: 'Menu Groups' }]}
 				title="Menu Groups"
-				description="The places on your website that hold a menu, one set per language."
+				description="The places on your website that hold a menu, with a menu for each language."
 			/>
 
 			{canManage && (
@@ -145,49 +156,82 @@ export function MenuGroupList() {
 							<TableRow>
 								<TableHead>Menu group</TableHead>
 								<TableHead>Placement</TableHead>
-								<TableHead>Language</TableHead>
+								<TableHead>Languages</TableHead>
 								<TableHead>Items</TableHead>
-								<TableHead>Status</TableHead>
-								<TableHead className="w-32">Actions</TableHead>
+								<TableHead className="w-24">Actions</TableHead>
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{groups.map((group) => (
-								<TableRow key={group.id}>
+							{placements.map(({ placement, main: group, versions }) => (
+								<TableRow key={placement}>
 									<TableCell>
 										<p className="font-medium">{group.title}</p>
 										{group.description && <p className="text-muted-foreground max-w-xs truncate text-xs">{group.description}</p>}
 									</TableCell>
-									<TableCell>{placementLabel(group.placement)}</TableCell>
-									<TableCell className="uppercase">{group.locale}</TableCell>
+									<TableCell>{placementLabel(placement)}</TableCell>
+									<TableCell>
+										<LanguageMarks
+											versions={versions}
+											canManage={canManage}
+											busy={translate.isPending}
+											dot={(version) => (version.is_active ? 'bg-green-500' : 'bg-muted-foreground')}
+											describe={(version) => `${version.is_active ? 'shown' : 'hidden'}: ${version.title}`}
+											onOpen={(version) => router.push(`/gundala-admin/d/menu-builder?group=${version.id}`)}
+											onCreate={(locale) =>
+												translate.mutate(
+													{ id: group.id, locale },
+													{
+														onSuccess: ({ data }) => {
+															toast.success(`${LOCALE_LABELS[locale]} menu created, hidden until you show it`);
+															router.push(`/gundala-admin/d/menu-builder?group=${data.id}`);
+														},
+														onError: toastMutationError,
+													},
+												)
+											}
+										/>
+									</TableCell>
 									<TableCell>{group.items.length}</TableCell>
 									<TableCell>
-										<Badge variant={group.is_active ? 'secondary' : 'outline'}>{group.is_active ? 'Active' : 'Inactive'}</Badge>
-									</TableCell>
-									<TableCell>
-										<div className="flex gap-1">
-											<Button variant="ghost" size="sm" className="h-8 w-8 p-0" asChild title="Arrange items" aria-label={`Arrange ${group.title}`}>
-												<Link href={`/gundala-admin/d/menu-builder?group=${group.id}`}>
-													<ListTree className="size-4" />
-												</Link>
-											</Button>
-											{canManage && (
-												<>
-													<Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => setEditing(group)} aria-label={`Edit ${group.title}`}>
-														<Pencil className="size-4" />
-													</Button>
-													<Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-red-500" onClick={() => setDeleteTarget(group)} aria-label={`Delete ${group.title}`}>
-														<Trash2 className="size-4" />
-													</Button>
-												</>
-											)}
-										</div>
+										<DropdownMenu>
+											<DropdownMenuTrigger asChild>
+												<Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label={`Actions for ${group.title}`} title="Actions">
+													<MoreHorizontal className="size-4" />
+												</Button>
+											</DropdownMenuTrigger>
+											<DropdownMenuContent align="end" className="w-48">
+												{versions.map((version, index) => (
+													<Fragment key={version.id}>
+														{index > 0 && <DropdownMenuSeparator />}
+														<DropdownMenuLabel className="text-muted-foreground text-xs">{LOCALE_LABELS[version.locale as TContentLocale]}</DropdownMenuLabel>
+														<DropdownMenuItem asChild>
+															<Link href={`/gundala-admin/d/menu-builder?group=${version.id}`}>
+																<ListTree />
+																Arrange items
+															</Link>
+														</DropdownMenuItem>
+														{canManage && (
+															<>
+																<DropdownMenuItem onSelect={() => setEditing(version)}>
+																	<Pencil />
+																	Edit
+																</DropdownMenuItem>
+																<DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setDeleteTarget(version)}>
+																	<Trash2 />
+																	Delete
+																</DropdownMenuItem>
+															</>
+														)}
+													</Fragment>
+												))}
+											</DropdownMenuContent>
+										</DropdownMenu>
 									</TableCell>
 								</TableRow>
 							))}
 							{groups.length === 0 && (
 								<TableRow>
-									<TableCell colSpan={6} className="text-muted-foreground h-24 text-center">
+									<TableCell colSpan={5} className="text-muted-foreground h-24 text-center">
 										{isError ? 'The menus could not be loaded.' : 'No menu groups yet. The website shows its built-in links.'}
 									</TableCell>
 								</TableRow>
@@ -201,7 +245,7 @@ export function MenuGroupList() {
 
 			<DeleteDialog
 				title="Delete menu group"
-				target={deleteTarget?.title ?? null}
+				target={deleteTarget ? `${deleteTarget.title} (${LOCALE_LABELS[deleteTarget.locale as TContentLocale]})` : null}
 				description="the menu and all its items are removed. This cannot be undone."
 				busy={remove.isPending}
 				onClose={() => setDeleteTarget(null)}

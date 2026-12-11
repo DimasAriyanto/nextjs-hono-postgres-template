@@ -94,6 +94,8 @@ export const CollectionsTable = pgTable(
 		id: t.uuid('id').defaultRandom().primaryKey(),
 		kind: collectionKindEnum('kind').notNull(),
 		locale: t.varchar('locale', { length: 10 }).notNull(),
+		// The same value for the versions of one collection in different languages
+		translation_group: t.uuid('translation_group').defaultRandom().notNull(),
 		title: t.varchar('title', { length: 220 }).notNull(),
 		slug: t.varchar('slug', { length: 120 }).notNull(),
 		subtitle: t.varchar('subtitle', { length: 220 }),
@@ -104,7 +106,10 @@ export const CollectionsTable = pgTable(
 		items: t.jsonb('items').$type<TCollectionItem[]>().notNull().default([]),
 		...stamps,
 	},
-	(table) => [t.uniqueIndex('content_collections_kind_locale_slug_idx').on(table.kind, table.locale, table.slug)],
+	(table) => [
+		t.uniqueIndex('content_collections_kind_locale_slug_idx').on(table.kind, table.locale, table.slug),
+		t.uniqueIndex('content_collections_translation_locale_idx').on(table.translation_group, table.locale),
+	],
 );
 
 export const MediaFoldersTable = pgTable('media_folders', {
