@@ -26,6 +26,8 @@ function IconButton({ label, children, ...props }: React.ComponentProps<typeof B
 }
 
 interface ToolbarProps {
+	/** The language switcher of what is being edited */
+	languages?: React.ReactNode;
 	title: string;
 	/** The list this entry belongs to, e.g. "Pages" */
 	section: string;
@@ -78,6 +80,7 @@ export function EditorToolbar(props: ToolbarProps) {
 			</nav>
 
 			<div className="flex flex-wrap items-center gap-2">
+				{props.languages}
 				<div className="flex items-center rounded-md border p-0.5" role="group" aria-label="Preview width">
 					{VIEWPORTS.map(({ key, label, icon: Icon }) => (
 						<Button key={key} variant={props.viewport === key ? 'secondary' : 'ghost'} size="sm" className="h-7 w-8 p-0" onClick={() => props.onViewport(key)} title={label} aria-label={label} aria-pressed={props.viewport === key}>

@@ -14,6 +14,7 @@ import {
 	pageIdParam,
 	publicListQuery,
 	publicPageQuery,
+	translationRequest,
 	savePageDocumentRequest,
 	updateAssetRequest,
 	updateCategoryRequest,
@@ -72,6 +73,7 @@ export const pagesRoutes = new Hono()
 	.post('/', auth, page.manage, createPageRequest, pagesController.create)
 	.put('/:id', auth, page.manage, pageIdParam, updatePageRequest, pagesController.update)
 	.put('/:id/document', auth, page.manage, pageIdParam, savePageDocumentRequest, pagesController.saveDocument)
+	.post('/:id/translations', auth, page.manage, pageIdParam, translationRequest, pagesController.translate)
 	.post('/:id/publish', auth, page.manage, pageIdParam, pagesController.publish)
 	.post('/:id/unpublish', auth, page.manage, pageIdParam, pagesController.unpublish)
 	.delete('/:id', auth, page.manage, pageIdParam, pagesController.delete);
@@ -84,6 +86,7 @@ export const postsRoutes = new Hono()
 	.post('/', auth, post.manage, createPostRequest, postsController.create)
 	.put('/:id', auth, post.manage, pageIdParam, updatePostRequest, postsController.update)
 	.put('/:id/document', auth, post.manage, pageIdParam, savePageDocumentRequest, postsController.saveDocument)
+	.post('/:id/translations', auth, post.manage, pageIdParam, translationRequest, postsController.translate)
 	.post('/:id/publish', auth, post.manage, pageIdParam, postsController.publish)
 	.post('/:id/unpublish', auth, post.manage, pageIdParam, postsController.unpublish)
 	.delete('/:id', auth, post.manage, pageIdParam, postsController.delete);

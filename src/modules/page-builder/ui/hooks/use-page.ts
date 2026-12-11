@@ -55,6 +55,8 @@ export const useCreatePost = () => usePageMutation((data: TCreatePostRequest) =>
 export const useUpdatePost = () => usePageMutation(({ id, data }: { id: string; data: TUpdatePostRequest }) => pageApi.updatePost(id, data));
 export const useSavePageDocument = (type: TEntryType) =>
 	usePageMutation(({ id, data }: { id: string; data: TSavePageDocumentRequest }) => pageApi.savePageDocument(type, id, data));
+export const useCreateTranslation = (type: TEntryType) =>
+	usePageMutation(({ id, locale }: { id: string; locale: TContentLocale }) => pageApi.createTranslation(type, id, locale));
 export const usePublishPage = (type: TEntryType) => usePageMutation((id: string) => pageApi.publishPage(type, id));
 export const useUnpublishPage = (type: TEntryType) => usePageMutation((id: string) => pageApi.unpublishPage(type, id));
 export const useDeletePage = (type: TEntryType) => usePageMutation((id: string) => pageApi.deletePage(type, id));

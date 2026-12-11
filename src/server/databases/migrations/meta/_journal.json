@@ -134,6 +134,13 @@
       "when": 1796884702177,
       "tag": "0018_aspiring_mariko_yashida",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796962690475,
+      "tag": "0019_page_translations",
+      "breakpoints": true
     }
   ]
 }

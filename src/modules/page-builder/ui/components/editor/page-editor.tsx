@@ -28,6 +28,7 @@ import { PostFormModal } from '@/modules/page-builder/ui/components/posts/post-f
 import { EditorCanvas, type TViewport } from './canvas';
 import { ComponentPanel } from './component-panel';
 import { Inspector } from './inspector';
+import { VersionSwitcher } from '../versions';
 import { useEditorSettings } from './settings';
 import { Structure } from './structure';
 import { EditorToolbar } from './toolbar';
@@ -55,7 +56,8 @@ function EditorSurface({ type, initial, onReload }: { type: TEntryType; initial:
 	const [tab, setTab] = useState('components');
 	const [panelOpen, setPanelOpen] = useState(false);
 	const [pendingRemove, setPendingRemove] = useState<string | null>(null);
-	const [leaving, setLeaving] = useState(false);
+	// Where to go once the changes are saved or given up
+	const [leavingTo, setLeavingTo] = useState<string | null>(null);
 	// Bumped by "Reload canvas", which restarts carousels and the like
 	const [canvasRun, setCanvasRun] = useState(0);
 	const isMobile = useIsMobile();
@@ -152,8 +154,8 @@ function EditorSurface({ type, initial, onReload }: { type: TEntryType; initial:
 		};
 	}, [dirty, busy, handleSave, step]);
 
-	const goBack = () => router.push(entry.path);
-	const leave = () => (dirty ? setLeaving(true) : goBack());
+	const open = (path: string) => (dirty ? setLeavingTo(path) : router.push(path));
+	const leave = () => open(entry.path);
 	useWorkspace(entry.section, leave);
 
 	const closeSettings = () => {
@@ -233,6 +235,7 @@ function EditorSurface({ type, initial, onReload }: { type: TEntryType; initial:
 			<div className="flex min-w-0 flex-1 flex-col gap-2 py-2 pr-2 pl-2 md:pl-0">
 				<EditorToolbar
 					title={page.title}
+					languages={<VersionSwitcher type={type} current={page.id} versions={page.translations} onOpen={open} />}
 					section={entry.section}
 					noun={entry.noun}
 					viewport={viewport}
@@ -296,7 +299,7 @@ function EditorSurface({ type, initial, onReload }: { type: TEntryType; initial:
 				</AlertDialogContent>
 			</AlertDialog>
 
-			<AlertDialog open={leaving} onOpenChange={setLeaving}>
+			<AlertDialog open={leavingTo !== null} onOpenChange={(open) => !open && setLeavingTo(null)}>
 				<AlertDialogContent>
 					<AlertDialogHeader>
 						<AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
@@ -304,7 +307,7 @@ function EditorSurface({ type, initial, onReload }: { type: TEntryType; initial:
 					</AlertDialogHeader>
 					<AlertDialogFooter>
 						<AlertDialogCancel>Stay in the editor</AlertDialogCancel>
-						<AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={goBack}>
+						<AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={() => leavingTo && router.push(leavingTo)}>
 							Discard and leave
 						</AlertDialogAction>
 					</AlertDialogFooter>

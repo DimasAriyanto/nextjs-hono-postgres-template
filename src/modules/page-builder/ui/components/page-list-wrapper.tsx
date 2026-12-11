@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useAuthContext } from '@/contexts/auth-context';
 import { toastDeleteError, toastMutationError } from '@/libs/toast';
-import type { TPageSummary } from '@/modules/page-builder/contracts';
+import type { TPageEntry } from '@/modules/page-builder/contracts';
 import { useDeletePage, usePages, useUnpublishPage } from '@/modules/page-builder/ui/hooks/use-page';
 import { createPageColumns } from './page-columns';
 import { PageFormModal } from './page-form-modal';
@@ -29,8 +29,8 @@ import { PageFormModal } from './page-form-modal';
 export function PageListWrapper() {
 	const router = useRouter();
 	const [showModal, setShowModal] = useState(false);
-	const [editing, setEditing] = useState<TPageSummary | null>(null);
-	const [deleteTarget, setDeleteTarget] = useState<TPageSummary | null>(null);
+	const [editing, setEditing] = useState<TPageEntry | null>(null);
+	const [deleteTarget, setDeleteTarget] = useState<TPageEntry | null>(null);
 	const [keywords] = useQueryState('keywords');
 	const [page] = useQueryState('page', parseAsInteger.withDefault(1));
 	const [limit] = useQueryState('limit', parseAsInteger.withDefault(10));
@@ -44,14 +44,14 @@ export function PageListWrapper() {
 
 	// Home pages sort first, so the first page of an unfiltered list tells whether there is one
 	const pages = data?.data ?? [];
-	const hasNoHome = !isLoading && !isError && !keywords && page === 1 && !pages.some((item) => item.is_home && item.status === 'published');
+	const hasNoHome = !isLoading && !isError && !keywords && page === 1 && !pages.some((item) => item.translations.some((version) => version.is_home && version.status === 'published'));
 
-	const openModal = (item: TPageSummary | null) => {
+	const openModal = (item: TPageEntry | null) => {
 		setEditing(item);
 		setShowModal(true);
 	};
 
-	const handleUnpublish = async (item: TPageSummary) => {
+	const handleUnpublish = async (item: TPageEntry) => {
 		try {
 			await unpublishMutation.mutateAsync(item.id);
 			toast.success('Page unpublished');
@@ -122,7 +122,7 @@ export function PageListWrapper() {
 					<AlertDialogHeader>
 						<AlertDialogTitle>Delete Page</AlertDialogTitle>
 						<AlertDialogDescription>
-							Delete &quot;{deleteTarget?.title}&quot; and its published versions? This action cannot be undone.
+							Delete the {deleteTarget?.locale.toUpperCase()} version &quot;{deleteTarget?.title}&quot; and what was published of it? Other languages stay. This action cannot be undone.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>

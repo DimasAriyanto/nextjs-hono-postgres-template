@@ -231,6 +231,10 @@ export type TSavePageDocumentRequest = z.infer<typeof savePageDocumentSchema>;
 
 export const publicPageQuerySchema = z.object({ locale: z.enum(CONTENT_LOCALES).optional() });
 
+/** Starts the version of a page or post in another language, as a copy */
+export const createTranslationSchema = z.object({ locale: z.enum(CONTENT_LOCALES) });
+export type TCreateTranslationRequest = z.infer<typeof createTranslationSchema>;
+
 // ============================================
 // POSTS, CATEGORIES, COLLECTIONS, MEDIA
 // ============================================
@@ -390,7 +394,8 @@ export const publicListQuerySchema = z.object({
 export type TPageStatus = TContentStatus;
 export type TEntryType = 'page' | 'post';
 
-export type TPageSummary = {
+/** One language of a page or post */
+export type TPageEntry = {
 	id: string;
 	type: TEntryType;
 	category_id: string | null;
@@ -404,6 +409,11 @@ export type TPageSummary = {
 	seo_description: string | null;
 	published_at: string | null;
 	updated_at: string;
+};
+
+export type TPageSummary = TPageEntry & {
+	/** Every language of it, this one included */
+	translations: TPageEntry[];
 };
 
 export type TPage = TPageSummary & {

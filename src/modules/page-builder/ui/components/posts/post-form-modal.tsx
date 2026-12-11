@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import dayjs from '@/libs/dayjs';
 import { slugify } from '@/libs/string';
 import { getErrorMessage, toastMutationError } from '@/libs/toast';
-import { CONTENT_STATUSES, createPostSchema, type TContentStatus, type TPage, type TPageSummary } from '@/modules/page-builder/contracts';
+import { CONTENT_STATUSES, createPostSchema, type TContentStatus, type TPage, type TPageEntry, type TCreatePostRequest } from '@/modules/page-builder/contracts';
 import { useCategories } from '@/modules/page-builder/ui/hooks/use-content';
 import { useCreatePost, useUpdatePost } from '@/modules/page-builder/ui/hooks/use-page';
 import { ImageField } from '../editor/fields';
@@ -24,7 +24,7 @@ interface PostFormModalProps {
 	isOpen: boolean;
 	onClose: () => void;
 	/** `null` opens the form in create mode */
-	post: TPageSummary | null;
+	post: TPageEntry | null;
 	/** `openEditor` is what the switch of a new post asks for */
 	onCreated?: (post: TPage, openEditor: boolean) => void;
 }
@@ -32,7 +32,7 @@ interface PostFormModalProps {
 /** Stored times are UTC without a zone; the input shows and takes local time */
 const toLocalInput = (value: string | null) => (value ? dayjs.utc(value).local().format('YYYY-MM-DDTHH:mm') : '');
 
-const toFormValues = (post: TPageSummary | null) => ({
+const toFormValues = (post: TPageEntry | null) => ({
 	title: post?.title ?? '',
 	slug: post?.slug ?? '',
 	category_id: post?.category_id ?? '',
@@ -73,13 +73,17 @@ export function PostFormModal({ isOpen, onClose, post, onCreated }: PostFormModa
 
 		// A post speaks the language of its category
 		const category = categories.find((item) => item.id === values.category_id);
-		const parsed = createPostSchema.safeParse({
+		// A version in another language can lack a category until that language has one
+		const schema = post && !post.category_id && !values.category_id ? createPostSchema.partial({ category_id: true }) : createPostSchema;
+		const parsed = schema.safeParse({
 			...values,
+			category_id: values.category_id || undefined,
 			locale: category?.locale ?? post?.locale,
 			published_at: values.published_at ? new Date(values.published_at).toISOString() : null,
 		});
 		if (!parsed.success) {
-			setError(category ? parsed.error.issues[0].message : 'Choose a category');
+			const [issue] = parsed.error.issues;
+			setError(issue.path[0] === 'category_id' || issue.path[0] === 'locale' ? 'Choose a category' : issue.message);
 			return;
 		}
 
@@ -92,7 +96,7 @@ export function PostFormModal({ isOpen, onClose, post, onCreated }: PostFormModa
 				toast.success('Post updated');
 				onClose();
 			} else {
-				const { data } = await createMutation.mutateAsync(parsed.data);
+				const { data } = await createMutation.mutateAsync(parsed.data as TCreatePostRequest);
 				toast.success('Post created');
 				onClose();
 				onCreated?.(data, values.openEditor);
@@ -132,6 +136,12 @@ export function PostFormModal({ isOpen, onClose, post, onCreated }: PostFormModa
 								<p className="text-muted-foreground text-xs">
 									The post takes the language of its category.{' '}
 									{categories.length === 0 && <Link href="/gundala-admin/d/post-categories" className="underline">Add a category first.</Link>}
+									{categories.length > 0 && post && !post.category_id && !categories.some((item) => item.locale === post.locale) && (
+										<>
+											There is no {LOCALE_LABELS[post.locale as 'id' | 'en']} category yet: save without one, or{' '}
+											<Link href="/gundala-admin/d/post-categories" className="underline">add it first</Link>.
+										</>
+									)}
 								</p>
 							</div>
 							<div className="grid gap-2">

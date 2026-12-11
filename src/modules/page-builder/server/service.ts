@@ -63,9 +63,17 @@ class EntryService {
 
 	async getAll({ page = 1, limit = 10, ...filter }: Omit<TEntryFilter, 'type'> & { page?: number; limit?: number }) {
 		const where = { ...filter, type: this.type };
-		const [rows, total] = await Promise.all([pageRepository.findAll({ ...where, page, limit }), pageRepository.count(where)]);
+		const [groups, total] = await Promise.all([pageRepository.findGroups({ ...where, page, limit }), pageRepository.countGroups(where)]);
+		const rows = await pageRepository.findByGroups(groups);
 
-		return { data: rows, meta: { page, limit, total, pages: Math.ceil(total / limit) } };
+		// One entry per content, shown in the default language when it has that one
+		const data = groups.map((group) => {
+			const translations = rows.filter((row) => row.translation_group === group);
+
+			return { ...(translations.find((row) => row.locale === DEFAULT_CONTENT_LOCALE) ?? translations[0]), translations };
+		});
+
+		return { data, meta: { page, limit, total, pages: Math.ceil(total / limit) } };
 	}
 
 	async getById(id: string) {
@@ -77,6 +85,8 @@ class EntryService {
 		await this.assertSlugAvailable(data.locale, slug);
 		await this.assertCategory(data.category_id, data.locale);
 		const isHome = this.type === 'page' && !!data.is_home;
+		// The same address in another language is the same content
+		const group = await pageRepository.findTwinGroup(this.type, data.locale, slug);
 
 		const page = await db.transaction(async (tx) => {
 			if (isHome) await pageRepository.clearHome(data.locale, null, tx);
@@ -85,6 +95,7 @@ class EntryService {
 				{
 					type: this.type,
 					locale: data.locale,
+					translation_group: group,
 					title: data.title,
 					slug,
 					is_home: isHome,
@@ -103,6 +114,42 @@ class EntryService {
 		return this.present(page);
 	}
 
+	/** A draft copy in another language, ready to be translated */
+	async createTranslation(id: string, locale: TCreatePageRequest['locale'], userId?: string) {
+		const source = await this.findOrFail(id);
+		const siblings = await pageRepository.findByGroups([source.translation_group]);
+		if (siblings.some((row) => row.locale === locale)) {
+			throw new ConflictError(`This ${this.type} already has a version in that language`);
+		}
+
+		// The same address when it is free, as most are not translated
+		const slug = (await pageRepository.findBySlug(this.type, locale, source.slug)) ? `${source.slug.slice(0, 110)}-${locale}` : source.slug;
+		await this.assertSlugAvailable(locale, slug);
+
+		// A category belongs to one language: take the one with the same address, if there is one
+		const category = source.category_id ? await categoryRepository.findById(source.category_id) : undefined;
+		const twin = category ? await categoryRepository.findBySlug(locale, category.slug) : undefined;
+
+		const page = await pageRepository.create({
+			type: this.type,
+			locale,
+			translation_group: source.translation_group,
+			title: source.title,
+			slug,
+			// Only when that language has no home page yet, so none loses its place
+			is_home: source.is_home && !(await pageRepository.findHomeId(locale)),
+			category_id: twin?.id ?? null,
+			cover_url: source.cover_url,
+			published_at: source.published_at,
+			seo_description: source.seo_description,
+			document: source.document,
+			created_by: userId,
+			updated_by: userId,
+		});
+
+		return this.present(page);
+	}
+
 	/** Title and description reach visitors on the next publish; everything else at once */
 	async update(id: string, data: TUpdateEntry) {
 		const current = await this.findOrFail(id);
@@ -110,6 +157,9 @@ class EntryService {
 		const slug = data.slug === undefined ? current.slug : this.slug(data.slug, data.title ?? current.title);
 		const isHome = this.type === 'page' && (data.is_home ?? current.is_home);
 		await this.assertSlugAvailable(locale, slug, id);
+		if (locale !== current.locale && (await pageRepository.findByGroups([current.translation_group])).some((row) => row.locale === locale)) {
+			throw new ConflictError(`This ${this.type} already has a version in that language`);
+		}
 		await this.assertCategory(data.category_id, locale);
 
 		const page = await db.transaction(async (tx) => {
@@ -219,7 +269,8 @@ class EntryService {
 		const found = await this.findPublic({ slug }, locale);
 		if (!found) return null;
 
-		const { id, category_id, category_name, category_slug, cover_url, ...post } = found;
+		// eslint-disable-next-line @typescript-eslint/no-unused-vars -- left out of the public answer
+		const { id, translation_group: _group, category_id, category_name, category_slug, cover_url, ...post } = found;
 		const related = await pageRepository.findPublishedPosts({ locale: post.locale, category_id: category_id ?? undefined, excludeId: id, limit: 3 });
 
 		return {
@@ -232,11 +283,21 @@ class EntryService {
 		};
 	}
 
-	/** The visitor's language, else the default one, else whatever exists */
+	/**
+	 * The visitor's language, else the default one, else whatever exists. An address of another
+	 * language leads to the visitor's version, which may have its own
+	 */
 	private async findPublic(target: { slug: string } | { home: true }, locale?: string) {
 		const rows = await pageRepository.findPublished(this.type, target);
+		const exact = rows.find((row) => row.locale === locale);
+		if (exact) return exact;
 
-		return rows.find((row) => row.locale === locale) ?? rows.find((row) => row.locale === DEFAULT_CONTENT_LOCALE) ?? rows[0];
+		const fallback = rows.find((row) => row.locale === DEFAULT_CONTENT_LOCALE) ?? rows[0];
+		if (!fallback || !locale || !('slug' in target)) return fallback;
+
+		const versions = await pageRepository.findPublished(this.type, { group: fallback.translation_group });
+
+		return versions.find((row) => row.locale === locale) ?? fallback;
 	}
 
 	private async setStatus(id: string, status: TContentStatus, userId?: string) {
@@ -259,7 +320,9 @@ class EntryService {
 			published.seo_description !== page.seo_description ||
 			!isDeepStrictEqual(published.document, page.document);
 
-		return { ...page, has_unpublished_changes: page.status !== 'published' || changed };
+		const translations = await pageRepository.findByGroups([page.translation_group]);
+
+		return { ...page, translations, has_unpublished_changes: page.status !== 'published' || changed };
 	}
 
 	private async findOrFail(id: string) {
