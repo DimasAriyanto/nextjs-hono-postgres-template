@@ -35,7 +35,9 @@ outside it still imports from it.
 ├── sitemap.ts      default export: the module's addresses for /sitemap.xml (optional)
 ├── contracts.ts    Zod schemas and types shared by server and UI
 ├── server/         schema, repository, service, controller, validator, routes, seed (optional)
-│   └── public.ts   what the server code of other modules may use
+│   ├── public.ts    what the server code of other modules may use
+│   ├── events.ts    what happens here that other modules may react to (optional)
+│   └── listeners.ts reactions to other modules, loaded at start-up (optional)
 ├── ui/             apis, hooks, components
 │   └── public.ts   what the screens of other modules may use
 ├── pages/          page components, mounted into src/app by module:sync
@@ -53,7 +55,11 @@ outside it still imports from it.
 - `server/schema.ts` must use relative imports for other tables, because drizzle-kit does not resolve `@/`.
 - A module that imports from another module lists it in `dependsOn`.
 - A module never imports from a module that depends on it. To let an add-on change its behaviour,
-  it exposes a registration point (see `invoice/server/settlement.ts`, filled in by `payment`).
+  it announces an event, or exposes a registration point when it needs an answer back (see
+  `invoice/server/settlement.ts`). The add-on subscribes or registers in its `server/listeners.ts`.
+- An event is declared with `defineEvent` in `server/events.ts` and exported from `server/public.ts`.
+  Handlers run in the emitter's transaction: use the `tx` they get for all database work, throw to
+  refuse the change, and do nothing that a rollback cannot undo.
 - Modules do not ship migrations; each project generates its own from the installed schemas.
 - `server/seed.ts` creates demo data through the module's services, does nothing when the module
   already has data, and runs after the seeds of its dependencies.

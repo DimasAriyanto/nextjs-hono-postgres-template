@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, getTableColumns, gte, ilike, inArray, isNull, lt, or, sql, sum } from 'drizzle-orm';
+import type { TTransaction } from '@/server/events';
 import { db } from '@/server/databases/client';
-import { InvoicesTable, type TTransaction } from '../../invoice/server/public';
+import { InvoicesTable } from '../../invoice/server/public';
 import type { TPaymentMethod } from '../contracts';
 import { PaymentSequencesTable, PaymentsTable, type TInsertPayment, type TSelectPayment } from './schema';
 

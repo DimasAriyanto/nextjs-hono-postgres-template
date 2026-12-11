@@ -30,7 +30,7 @@ type TModuleConfig = {
 	pages?: { path: string; file: string }[];
 };
 
-type TModule = TModuleConfig & { hasPermissions: boolean; hasMenu: boolean; hasWidgets: boolean; hasSeed: boolean; hasHome: boolean; hasSite: boolean; hasSitemap: boolean };
+type TModule = TModuleConfig & { hasPermissions: boolean; hasMenu: boolean; hasWidgets: boolean; hasListeners: boolean; hasSeed: boolean; hasHome: boolean; hasSite: boolean; hasSitemap: boolean };
 
 const ROOT = path.resolve(__dirname, '..');
 const SRC_DIR = path.join(ROOT, 'src');
@@ -90,6 +90,7 @@ function readModules(): TModule[] {
 				hasPermissions: fs.existsSync(path.join(dir, 'permissions.ts')),
 				hasMenu: fs.existsSync(path.join(dir, 'menu.ts')),
 				hasWidgets: fs.existsSync(path.join(dir, 'widgets.ts')),
+				hasListeners: fs.existsSync(path.join(dir, 'server/listeners.ts')),
 				hasSeed: fs.existsSync(path.join(dir, 'server/seed.ts')),
 				hasHome: fs.existsSync(path.join(dir, 'home.tsx')),
 				hasSite: fs.existsSync(path.join(dir, 'site.ts')),
@@ -124,6 +125,9 @@ function renderRoutes(modules: TModule[]) {
 	const routes = modules.flatMap((m) => (m.routes ?? []).map((route) => ({ ...route, module: m.name })));
 	const imports = ["import { Hono } from 'hono';", ...routes.map((r) => `import { ${r.export} } from '@/modules/${r.module}/${r.file}';`)];
 	const chain = routes.map((r) => `\n\t.route('${r.path}', ${r.export})`).join('');
+
+	// Loaded with the routes, so a module hears of events from the first request on
+	imports.push(...inDependencyOrder(modules).filter((m) => m.hasListeners).map((m) => `import '@/modules/${m.name}/server/listeners';`));
 
 	return render(imports.join('\n'), `export const moduleRoutes = new Hono()${chain};`);
 }

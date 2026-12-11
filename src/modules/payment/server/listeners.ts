@@ -2,7 +2,7 @@ import { ConflictError } from '@/server/errors';
 import { registerInvoiceSettlement } from '../../invoice/server/public';
 import { paymentRepository } from './repository';
 
-// Plugs payments into the invoice module: invoice status now follows the money received
+// Loaded at start-up (see _generated/routes). Plugs payments into the invoice module: invoice status now follows the money received
 registerInvoiceSettlement({
 	recordPayment: (invoiceId) => ({ url: `/gundala-admin/d/payment?record=${invoiceId}`, permission: 'menu.payment.manage' }),
 

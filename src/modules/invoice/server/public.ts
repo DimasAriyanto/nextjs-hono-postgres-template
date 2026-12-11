@@ -2,10 +2,11 @@
 import { invoiceRepository } from './repository';
 import { invoiceService } from './service';
 import type { TInsertInvoice } from './schema';
-import type { TTransaction } from './settlement';
+import type { TTransaction } from '@/server/events';
 
+export { invoiceStatusChanged } from './events';
 export { InvoicesTable, type TSelectInvoice } from './schema';
-export { registerInvoiceSettlement, type IInvoiceSettlement, type TTransaction } from './settlement';
+export { registerInvoiceSettlement, type IInvoiceSettlement } from './settlement';
 
 export const createInvoice = (data: Parameters<typeof invoiceService.createInvoice>[0]) => invoiceService.createInvoice(data);
 

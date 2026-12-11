@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { call, createUser, daysFromToday, fails, ok } from '../../../../tests/helpers';
+import { invoiceStatusChanged } from '../../invoice/server/public';
 
 let customer: { id: string };
 
@@ -77,4 +78,15 @@ test('permissions', async () => {
 	const viewer = await createUser('payment-viewer', ['menu.payment.view']);
 	assert.equal((await call('GET', '/payments', undefined, viewer)).status, 200);
 	assert.equal((await call('POST', '/payments', {}, viewer)).status, 403);
+});
+
+test('paying and voiding a payment announce the invoice status', async () => {
+	const invoice = await issuedInvoice(30000);
+	const heard: string[] = [];
+	const stop = invoiceStatusChanged.on('test', (_, { from, invoice }) => heard.push(`${from}>${invoice.status}`));
+	await ok('POST', '/payments', payment(invoice.id, 10000));
+	const last = await ok('POST', '/payments', payment(invoice.id, 20000));
+	await ok('POST', `/payments/${last.id}/void`, { reason: 'salah input' });
+	stop();
+	assert.deepEqual(heard, ['issued>paid', 'paid>issued']);
 });
