@@ -2,10 +2,9 @@ import { ConflictError, NotFoundError, ValidationError } from '@/server/errors';
 import { settingService } from '@/server/services';
 import { todayIn } from '@/libs/dayjs';
 import { blankToNull } from '@/libs/string';
-import { customerRepository } from '../../customer/server/repository';
-import { computeTotals, MAX_AMOUNT } from '../../invoice/calc';
-import { invoiceRepository } from '../../invoice/server/repository';
-import { invoiceService } from '../../invoice/server/service';
+import { findCustomer } from '../../customer/server/public';
+import { computeTotals, MAX_AMOUNT } from '../../invoice/contracts';
+import { createInvoice, deleteInvoice, getCustomerOptions } from '../../invoice/server/public';
 import { addDays, bookedOn, daysBetween, peakBooked, type TStay } from '../availability';
 import { EDITABLE_STATUSES, RENTAL_TRANSITIONS, type TRentalAction, type TRentalRequest, type TUnitRequest } from '../contracts';
 import { rentalRepository, type TRentalFilter } from './repository';
@@ -255,7 +254,7 @@ export class RentalService {
 		});
 		const amount = rental.quantity > 1 ? `${rental.quantity} × ` : '';
 
-		const invoice = await invoiceService.createInvoice({
+		const invoice = await createInvoice({
 			customer_id: rental.customer_id,
 			issue_date: todayIn(settings.timezone),
 			discount: 0,
@@ -271,7 +270,7 @@ export class RentalService {
 
 		if (!(await rentalRepository.linkInvoice(id, rental.invoice?.id ?? null, invoice.id))) {
 			// Lost a race with another request: do not leave a stray draft behind
-			await invoiceService.deleteInvoice(invoice.id);
+			await deleteInvoice(invoice.id);
 			throw new ConflictError('This rental was changed at the same time. Try again.');
 		}
 
@@ -279,7 +278,7 @@ export class RentalService {
 	}
 
 	getCustomerOptions() {
-		return invoiceRepository.findCustomerOptions();
+		return getCustomerOptions();
 	}
 
 	// Units
@@ -345,7 +344,7 @@ export class RentalService {
 	}
 
 	private async requireBookableCustomer(id: string) {
-		const customer = await customerRepository.findById(id);
+		const customer = await findCustomer(id);
 
 		if (!customer) throw new NotFoundError('Customer');
 		if (!customer.is_active) throw new ConflictError('Customer is inactive');

@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { MAX_AMOUNT } from './calc';
+import { computeTotals, currencyDecimals, MAX_AMOUNT } from './calc';
+
+// Other modules reach the invoice arithmetic through this file
+export { computeTotals, currencyDecimals, MAX_AMOUNT };
 
 // ============================================
 // REQUEST SCHEMAS

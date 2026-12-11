@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, getTableColumns, gt, ilike, inArray, isNull, lt, ne, or } from 'drizzle-orm';
 import { db } from '@/server/databases/client';
-import { CustomersTable } from '../../customer/server/schema';
-import { InvoicesTable } from '../../invoice/server/schema';
+import { CustomersTable } from '../../customer/server/public';
+import { InvoicesTable } from '../../invoice/server/public';
 import type { TAppointmentStatus } from '../contracts';
 import {
 	AppointmentResourcesTable,

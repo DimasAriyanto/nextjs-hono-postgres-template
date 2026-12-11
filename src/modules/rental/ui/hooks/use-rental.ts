@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { invoiceKeys } from '@/modules/invoice/ui/hooks/use-invoice';
+import { invoiceKeys } from '@/modules/invoice/ui/public';
 import type { TRentalAction, TRentalRequest, TUnitRequest } from '@/modules/rental/contracts';
 import * as rentalApi from '@/modules/rental/ui/apis/rental.api';
 

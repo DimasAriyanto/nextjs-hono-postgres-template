@@ -1,7 +1,7 @@
 import { settingService } from '@/server/services';
 import { todayIn } from '@/libs/dayjs';
 import type { TModuleSeed } from '@/types/module';
-import { invoiceRepository } from '../../invoice/server/repository';
+import { listIssuedInvoices } from '../../invoice/server/public';
 import { paymentRepository } from './repository';
 import { paymentService } from './service';
 import './settlement';
@@ -9,7 +9,7 @@ import './settlement';
 const seed: TModuleSeed = async () => {
 	if ((await paymentRepository.count({})) > 0) return 'skipped, already has data';
 
-	const [issued, settings] = await Promise.all([invoiceRepository.findIssued(), settingService.getSettings()]);
+	const [issued, settings] = await Promise.all([listIssuedInvoices(), settingService.getSettings()]);
 	const [first, second] = issued.filter((invoice) => invoice.currency === settings.currency && invoice.total > 0);
 	if (!first) return 'skipped, needs an issued invoice';
 

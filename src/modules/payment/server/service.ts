@@ -3,9 +3,8 @@ import { ConflictError, NotFoundError, ValidationError } from '@/server/errors';
 import { settingService } from '@/server/services';
 import dayjs, { todayIn } from '@/libs/dayjs';
 import { blankToNull } from '@/libs/string';
-import { currencyDecimals } from '../../invoice/calc';
-import { invoiceRepository } from '../../invoice/server/repository';
-import type { TTransaction } from '../../invoice/server/settlement';
+import { currencyDecimals } from '../../invoice/contracts';
+import { lockInvoice, setInvoiceStatus, type TTransaction } from '../../invoice/server/public';
 import type { TPaymentMethod, TPaymentRequest } from '../contracts';
 import { paymentRepository } from './repository';
 
@@ -107,7 +106,7 @@ export class PaymentService {
 	}
 
 	private async lockInvoice(tx: TTransaction, id: string) {
-		const invoice = await invoiceRepository.lock(tx, id);
+		const invoice = await lockInvoice(tx, id);
 
 		if (!invoice) {
 			throw new NotFoundError('Invoice');
@@ -123,9 +122,9 @@ export class PaymentService {
 
 		if (covered && invoice.status === 'issued') {
 			// Midday keeps the date unchanged when displayed in the app's timezone
-			await invoiceRepository.setStatus(tx, invoice.id, { status: 'paid', paid_at: `${last_paid_on}T12:00:00`, updated_by: userId });
+			await setInvoiceStatus(tx, invoice.id, { status: 'paid', paid_at: `${last_paid_on}T12:00:00`, updated_by: userId });
 		} else if (!covered && invoice.status === 'paid') {
-			await invoiceRepository.setStatus(tx, invoice.id, { status: 'issued', paid_at: null, updated_by: userId });
+			await setInvoiceStatus(tx, invoice.id, { status: 'issued', paid_at: null, updated_by: userId });
 		}
 	}
 }

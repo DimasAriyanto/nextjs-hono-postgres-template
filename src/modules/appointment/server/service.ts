@@ -2,10 +2,9 @@ import { ConflictError, NotFoundError, ValidationError } from '@/server/errors';
 import { settingService } from '@/server/services';
 import { todayIn } from '@/libs/dayjs';
 import { blankToNull } from '@/libs/string';
-import { customerRepository } from '../../customer/server/repository';
-import { invoiceRepository } from '../../invoice/server/repository';
-import { invoiceService } from '../../invoice/server/service';
-import { productRepository } from '../../product/server/repository';
+import { findCustomer } from '../../customer/server/public';
+import { createInvoice, deleteInvoice, getCustomerOptions, getProductOptions } from '../../invoice/server/public';
+import { findProduct } from '../../product/server/public';
 import {
 	APPOINTMENT_TRANSITIONS,
 	EDITABLE_STATUSES,
@@ -154,7 +153,7 @@ export class AppointmentService {
 			throw new ConflictError(`This appointment is priced in ${appointment.currency}, but invoices now use ${settings.currency}`);
 		}
 
-		const invoice = await invoiceService.createInvoice({
+		const invoice = await createInvoice({
 			customer_id: appointment.customer_id,
 			issue_date: todayIn(settings.timezone),
 			discount: 0,
@@ -173,7 +172,7 @@ export class AppointmentService {
 
 		if (!(await appointmentRepository.linkInvoice(id, appointment.invoice_id, invoice.id))) {
 			// Lost a race with another request: do not leave a stray draft behind
-			await invoiceService.deleteInvoice(invoice.id);
+			await deleteInvoice(invoice.id);
 			throw new ConflictError('This appointment was changed at the same time. Try again.');
 		}
 
@@ -181,11 +180,11 @@ export class AppointmentService {
 	}
 
 	getCustomerOptions() {
-		return invoiceRepository.findCustomerOptions();
+		return getCustomerOptions();
 	}
 
 	getServiceOptions() {
-		return invoiceRepository.findProductOptions();
+		return getProductOptions();
 	}
 
 	// Resources
@@ -238,11 +237,11 @@ export class AppointmentService {
 			throw invalid('duration_minutes', 'An appointment must end on the day it starts');
 		}
 
-		const customer = await customerRepository.findById(data.customer_id);
+		const customer = await findCustomer(data.customer_id);
 		if (!customer) throw new NotFoundError('Customer');
 		if (!customer.is_active && customer.id !== current?.customer_id) throw new ConflictError('Customer is inactive');
 
-		if (data.product_id && !(await productRepository.findById(data.product_id))) {
+		if (data.product_id && !(await findProduct(data.product_id))) {
 			throw new NotFoundError('Product');
 		}
 

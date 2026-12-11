@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { invoiceKeys } from '@/modules/invoice/ui/hooks/use-invoice';
+import { invoiceKeys } from '@/modules/invoice/ui/public';
 import * as paymentApi from '@/modules/payment/ui/apis/payment.api';
 import type { TPaymentRequest } from '@/modules/payment/contracts';
 

@@ -2,8 +2,8 @@ import { settingService } from '@/server/services';
 import { WEEKDAYS } from '@/contracts';
 import dayjs, { todayIn } from '@/libs/dayjs';
 import type { TModuleSeed } from '@/types/module';
-import { customerRepository } from '../../customer/server/repository';
-import { productRepository } from '../../product/server/repository';
+import { listCustomers } from '../../customer/server/public';
+import { listProducts } from '../../product/server/public';
 import { appointmentRepository } from './repository';
 import { appointmentService } from './service';
 
@@ -29,8 +29,8 @@ const seed: TModuleSeed = async () => {
 	if ((await appointmentRepository.findResources()).length > 0) return 'skipped, already has data';
 
 	const [customers, products, settings] = await Promise.all([
-		customerRepository.findAll({ limit: 10 }),
-		productRepository.findAll({ limit: 20 }),
+		listCustomers(10),
+		listProducts(20),
 		settingService.getSettings(),
 	]);
 	if (!customers.length || !products.length) return 'skipped, needs customers and products';

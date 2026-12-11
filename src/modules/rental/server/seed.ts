@@ -3,7 +3,7 @@ import { db } from '@/server/databases/client';
 import { settingService } from '@/server/services';
 import { todayIn } from '@/libs/dayjs';
 import type { TModuleSeed } from '@/types/module';
-import { customerRepository } from '../../customer/server/repository';
+import { listCustomers } from '../../customer/server/public';
 import { addDays } from '../availability';
 import type { TRentalAction } from '../contracts';
 import { rentalRepository } from './repository';
@@ -31,7 +31,7 @@ const RENTALS: TPlan[] = [
 const seed: TModuleSeed = async () => {
 	if ((await rentalRepository.findUnits()).length > 0) return 'skipped, already has data';
 
-	const [customers, settings] = await Promise.all([customerRepository.findAll({ limit: 10 }), settingService.getSettings()]);
+	const [customers, settings] = await Promise.all([listCustomers(10), settingService.getSettings()]);
 	if (!customers.length) return 'skipped, needs customers';
 
 	const today = todayIn(settings.timezone);

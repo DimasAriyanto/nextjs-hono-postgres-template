@@ -1,7 +1,7 @@
 import { and, asc, count, eq, ilike, or, sql } from 'drizzle-orm';
 import { db } from '@/server/databases/client';
-import { CustomersTable } from '../../customer/server/schema';
-import { ProductsTable } from '../../product/server/schema';
+import { CustomersTable } from '../../customer/server/public';
+import { ProductsTable } from '../../product/server/public';
 import {
 	InvoiceItemsTable,
 	InvoiceSequencesTable,

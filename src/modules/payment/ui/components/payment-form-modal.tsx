@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { formatCurrency } from '@/libs/currency';
 import { getErrorMessage, toastMutationError } from '@/libs/toast';
-import { today } from '@/modules/invoice/ui/components/invoice-status';
+import { today } from '@/modules/invoice/ui/public';
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, paymentRequestSchema, type TPaymentMethod } from '@/modules/payment/contracts';
 import { usePayableInvoices, useRecordPayment } from '@/modules/payment/ui/hooks/use-payment';
 
