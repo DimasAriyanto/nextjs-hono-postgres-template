@@ -16,6 +16,7 @@ export const categoryRepository = {
 			.select({
 				id: CategoriesTable.id,
 				locale: CategoriesTable.locale,
+				translation_group: CategoriesTable.translation_group,
 				parent_id: CategoriesTable.parent_id,
 				name: CategoriesTable.name,
 				slug: CategoriesTable.slug,
@@ -33,6 +34,22 @@ export const categoryRepository = {
 	async findById(id: string) {
 		const [row] = await db.select().from(CategoriesTable).where(eq(CategoriesTable.id, id)).limit(1);
 		return row;
+	},
+
+	findByGroup(group: string) {
+		return db.select().from(CategoriesTable).where(eq(CategoriesTable.translation_group, group));
+	},
+
+	/** The version of a category in a language, which can be the category itself */
+	async findInLocale(id: string, locale: string) {
+		const category = await this.findById(id);
+		if (!category || category.locale === locale) return category;
+
+		return (await this.findByGroup(category.translation_group)).find((row) => row.locale === locale);
+	},
+
+	findAllBySlug(slug: string) {
+		return db.select().from(CategoriesTable).where(eq(CategoriesTable.slug, slug)).orderBy(asc(CategoriesTable.locale));
 	},
 
 	async findBySlug(locale: string, slug: string) {

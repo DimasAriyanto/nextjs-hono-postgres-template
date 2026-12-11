@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
-import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Fragment, useState } from 'react';
+import { Loader2, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -14,27 +15,50 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
-import { DEFAULT_CONTENT_LOCALE, type TContentLocale } from '@/contracts';
+import { CONTENT_LOCALES, DEFAULT_CONTENT_LOCALE, type TContentLocale } from '@/contracts';
 import { slugify } from '@/libs/string';
 import { getErrorMessage, toastMutationError } from '@/libs/toast';
+import { cn } from '@/libs/utils';
 import { createCategorySchema, type TCategory } from '@/modules/page-builder/contracts';
 import * as contentApi from '@/modules/page-builder/ui/apis/content.api';
 import { useCan, useCategories, useContentMutation } from '@/modules/page-builder/ui/hooks/use-content';
-import { DeleteDialog, LocaleField } from '../shared';
+import { DeleteDialog, LOCALE_LABELS, LocaleField } from '../shared';
 
 const NONE = 'none';
 
+/** One category with every language of it */
+type TCategoryGroup = {
+	id: string;
+	/** The version in the default language, else the first one */
+	main: TCategory;
+	versions: TCategory[];
+};
+
+function toGroups(categories: TCategory[]): TCategoryGroup[] {
+	const byGroup = new Map<string, TCategory[]>();
+	for (const item of categories) byGroup.set(item.translation_group, [...(byGroup.get(item.translation_group) ?? []), item]);
+
+	return [...byGroup]
+		.map(([id, items]) => {
+			const versions = CONTENT_LOCALES.flatMap((locale) => items.find((item) => item.locale === locale) ?? []);
+
+			return { id, versions, main: versions.find((item) => item.locale === DEFAULT_CONTENT_LOCALE) ?? versions[0] };
+		})
+		.sort((a, b) => a.main.name.localeCompare(b.main.name));
+}
+
 /** Children follow their parent, indented one step further */
-function asTree(categories: TCategory[]) {
-	const ids = new Set(categories.map((item) => item.id));
-	const rows: (TCategory & { depth: number })[] = [];
+function asTree(groups: TCategoryGroup[], categories: TCategory[]) {
+	const groupOf = new Map(categories.map((item) => [item.id, item.translation_group]));
+	const ids = new Set(groups.map((group) => group.id));
+	const rows: (TCategoryGroup & { depth: number })[] = [];
 	const add = (parent: string | null, depth: number) => {
-		for (const item of categories) {
+		for (const group of groups) {
 			// A child whose parent is filtered out is listed at the top
-			const parentId = item.parent_id && ids.has(item.parent_id) ? item.parent_id : null;
-			if (parentId !== parent) continue;
-			rows.push({ ...item, depth });
-			add(item.id, depth + 1);
+			const parentGroup = group.main.parent_id ? groupOf.get(group.main.parent_id) : undefined;
+			if ((parentGroup && ids.has(parentGroup) ? parentGroup : null) !== parent) continue;
+			rows.push({ ...group, depth });
+			add(group.id, depth + 1);
 		}
 	};
 	add(null, 0);
@@ -42,18 +66,32 @@ function asTree(categories: TCategory[]) {
 	return rows;
 }
 
-function CategoryForm({ category, categories, onClose }: { category: TCategory | null; categories: TCategory[]; onClose: () => void }) {
-	const [values, setValues] = useState({
-		name: category?.name ?? '',
-		slug: category?.slug ?? '',
-		locale: (category?.locale ?? DEFAULT_CONTENT_LOCALE) as TContentLocale,
-		parent_id: category?.parent_id ?? null,
-		description: category?.description ?? '',
-		is_active: category?.is_active ?? true,
+/** What the form works on: a category, a new one, or a new language of one */
+type TEditing = { category: TCategory } | { source?: TCategory; locale?: TContentLocale };
+
+function CategoryForm({ editing, categories, onClose }: { editing: TEditing; categories: TCategory[]; onClose: () => void }) {
+	const category = 'category' in editing ? editing.category : null;
+	const source = 'category' in editing ? undefined : editing.source;
+	const locale = (category?.locale ?? ('category' in editing ? undefined : editing.locale) ?? DEFAULT_CONTENT_LOCALE) as TContentLocale;
+	const [values, setValues] = useState(() => {
+		const from = category ?? source;
+		// The parent in the language of this version, if it was translated
+		const parent = categories.find((item) => item.id === source?.parent_id);
+		const parentVersion = categories.find((item) => item.translation_group === parent?.translation_group && item.locale === locale);
+
+		return {
+			name: from?.name ?? '',
+			// A translated name makes its own address
+			slug: category?.slug ?? '',
+			locale,
+			parent_id: category ? category.parent_id : (parentVersion?.id ?? null),
+			description: from?.description ?? '',
+			is_active: from?.is_active ?? true,
+		};
 	});
 	const [error, setError] = useState('');
 	const save = useContentMutation('post-categories', (data: typeof values) =>
-		category ? contentApi.updateCategory(category.id, data) : contentApi.createCategory(data),
+		category ? contentApi.updateCategory(category.id, data) : contentApi.createCategory({ ...data, translation_of: source?.id }),
 	);
 	const set = <K extends keyof typeof values>(key: K, value: (typeof values)[K]) => {
 		setValues((prev) => ({ ...prev, [key]: value }));
@@ -79,12 +117,13 @@ function CategoryForm({ category, categories, onClose }: { category: TCategory |
 
 	return (
 		<Dialog open onOpenChange={(open) => !open && onClose()}>
-			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" aria-describedby={undefined}>
+			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" {...(!source && { 'aria-describedby': undefined })}>
 				<DialogHeader>
-					<DialogTitle>{category ? 'Edit category' : 'Create category'}</DialogTitle>
+					<DialogTitle>{category ? 'Edit category' : source ? `Add the ${LOCALE_LABELS[locale]} version` : 'Create category'}</DialogTitle>
+					{source && <DialogDescription>Translate “{source.name}”. Posts already translated get this category by themselves.</DialogDescription>}
 				</DialogHeader>
 				<form onSubmit={submit} noValidate className="grid gap-4">
-					<LocaleField value={values.locale} onChange={(locale) => setValues((prev) => ({ ...prev, locale, parent_id: null }))} />
+					{!source && <LocaleField value={values.locale} onChange={(next) => setValues((prev) => ({ ...prev, locale: next, parent_id: null }))} />}
 					<div className="grid gap-2">
 						<Label htmlFor="parent">Parent</Label>
 						<Select value={values.parent_id ?? NONE} onValueChange={(id) => set('parent_id', id === NONE ? null : id)}>
@@ -137,27 +176,28 @@ function CategoryForm({ category, categories, onClose }: { category: TCategory |
 export function CategoryListWrapper() {
 	const canManage = useCan('menu.post.manage');
 	const [search, setSearch] = useState('');
-	const [editing, setEditing] = useState<TCategory | null | undefined>(undefined);
+	const [editing, setEditing] = useState<TEditing | null>(null);
 	const [deleteTarget, setDeleteTarget] = useState<TCategory | null>(null);
 	const { data, isLoading, isError } = useCategories();
 	const remove = useContentMutation('post-categories', (id: string) => contentApi.deleteCategory(id));
 
 	const all = data?.data ?? [];
 	const keyword = search.trim().toLowerCase();
-	const rows = asTree(keyword ? all.filter((item) => `${item.name} ${item.slug}`.toLowerCase().includes(keyword)) : all);
+	const matches = (item: TCategory) => `${item.name} ${item.slug}`.toLowerCase().includes(keyword);
+	const rows = asTree(toGroups(all).filter((group) => !keyword || group.versions.some(matches)), all);
 
 	return (
 		<>
 			<PageHeader
 				breadcrumbs={[{ label: 'Dashboard', href: '/gundala-admin/d' }, { label: 'Website' }, { label: 'Categories' }]}
 				title="Categories"
-				description="Group your posts, with subcategories and one set per language."
+				description="Group your posts, with subcategories. Each category can be written in every language."
 			/>
 
 			<div className="mb-3 flex flex-wrap items-center gap-2">
 				<Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search categories" aria-label="Search categories" className="max-w-xs" />
 				{canManage && (
-					<Button size="sm" className="ml-auto" onClick={() => setEditing(null)}>
+					<Button size="sm" className="ml-auto" onClick={() => setEditing({})}>
 						<Plus className="mr-2 size-4" />
 						Add Category
 					</Button>
@@ -172,36 +212,75 @@ export function CategoryListWrapper() {
 						<TableHeader>
 							<TableRow>
 								<TableHead>Category</TableHead>
-								<TableHead>Language</TableHead>
+								<TableHead>Languages</TableHead>
 								<TableHead>Posts</TableHead>
 								<TableHead>Status</TableHead>
 								<TableHead className="w-24">Actions</TableHead>
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{rows.map((item) => (
-								<TableRow key={item.id}>
+							{rows.map(({ main: item, versions, depth }) => (
+								<TableRow key={item.translation_group}>
 									<TableCell>
-										<div style={{ paddingLeft: item.depth * 20 }}>
+										<div style={{ paddingLeft: depth * 20 }}>
 											<p className="font-medium">{item.name}</p>
 											<p className="text-muted-foreground text-xs">{item.slug}</p>
 										</div>
 									</TableCell>
-									<TableCell className="uppercase">{item.locale}</TableCell>
-									<TableCell>{item.post_count}</TableCell>
+									<TableCell>
+										<div className="flex items-center gap-1.5">
+											{CONTENT_LOCALES.map((locale) => {
+												const version = versions.find((entry) => entry.locale === locale);
+												if (!version && !canManage) return null;
+
+												const label = version ? `${LOCALE_LABELS[locale]}: ${version.name}` : `Create the ${LOCALE_LABELS[locale]} version`;
+
+												return (
+													<button
+														key={locale}
+														type="button"
+														disabled={!canManage}
+														title={label}
+														aria-label={version ? `Edit ${label}` : label}
+														onClick={() => setEditing(version ? { category: version } : { source: item, locale })}
+														className={cn('inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs font-semibold uppercase', canManage && 'hover:bg-accent', !version && 'text-muted-foreground border-dashed')}
+													>
+														{locale}
+														{version ? <span className={cn('size-1.5 rounded-full', version.is_active ? 'bg-green-500' : 'bg-muted-foreground')} /> : <Plus className="size-3" />}
+													</button>
+												);
+											})}
+										</div>
+									</TableCell>
+									<TableCell>{Math.max(...versions.map((entry) => entry.post_count))}</TableCell>
 									<TableCell>
 										<Badge variant={item.is_active ? 'secondary' : 'outline'}>{item.is_active ? 'Active' : 'Inactive'}</Badge>
 									</TableCell>
 									<TableCell>
 										{canManage && (
-											<div className="flex gap-1">
-												<Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => setEditing(item)} aria-label={`Edit ${item.name}`}>
-													<Pencil className="size-4" />
-												</Button>
-												<Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-red-500" onClick={() => setDeleteTarget(item)} aria-label={`Delete ${item.name}`}>
-													<Trash2 className="size-4" />
-												</Button>
-											</div>
+											<DropdownMenu>
+												<DropdownMenuTrigger asChild>
+													<Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label={`Actions for ${item.name}`} title="Actions">
+														<MoreHorizontal className="size-4" />
+													</Button>
+												</DropdownMenuTrigger>
+												<DropdownMenuContent align="end" className="w-44">
+													{versions.map((version, index) => (
+														<Fragment key={version.id}>
+															{index > 0 && <DropdownMenuSeparator />}
+															<DropdownMenuLabel className="text-muted-foreground text-xs">{LOCALE_LABELS[version.locale as TContentLocale]}</DropdownMenuLabel>
+															<DropdownMenuItem onSelect={() => setEditing({ category: version })}>
+																<Pencil />
+																Edit
+															</DropdownMenuItem>
+															<DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setDeleteTarget(version)}>
+																<Trash2 />
+																Delete
+															</DropdownMenuItem>
+														</Fragment>
+													))}
+												</DropdownMenuContent>
+											</DropdownMenu>
 										)}
 									</TableCell>
 								</TableRow>
@@ -218,11 +297,11 @@ export function CategoryListWrapper() {
 				</div>
 			)}
 
-			{editing !== undefined && <CategoryForm category={editing} categories={all} onClose={() => setEditing(undefined)} />}
+			{editing && <CategoryForm editing={editing} categories={all} onClose={() => setEditing(null)} />}
 
 			<DeleteDialog
 				title="Delete category"
-				target={deleteTarget?.name ?? null}
+				target={deleteTarget ? `${deleteTarget.name} (${LOCALE_LABELS[deleteTarget.locale as TContentLocale]})` : null}
 				description="its posts and subcategories stay, without this category."
 				busy={remove.isPending}
 				onClose={() => setDeleteTarget(null)}

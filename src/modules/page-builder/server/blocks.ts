@@ -1,6 +1,6 @@
 /** Fills in the blocks that show content kept elsewhere */
 import type { TBlockData, TPageDocument, TPostCard, TPublicCollection } from '../contracts';
-import { collectionRepository } from './content-repository';
+import { categoryRepository, collectionRepository } from './content-repository';
 import { pageRepository } from './repository';
 import type { CollectionsTable } from './schema';
 
@@ -32,7 +32,8 @@ export async function resolveBlocks(document: TPageDocument, locale: string): Pr
 	await Promise.all(
 		document.sections.map(async ({ id, block }) => {
 			if (block?.type === 'latest-posts') {
-				const category_id = isId(block.category_id) ? block.category_id : undefined;
+				// A page copied from another language still names that language's category
+				const category_id = isId(block.category_id) ? ((await categoryRepository.findInLocale(block.category_id, locale))?.id ?? block.category_id) : undefined;
 				const { rows } = await pageRepository.findPublishedPosts({ locale, category_id, limit: block.limit });
 				data[id] = { posts: rows.map(toPostCard) };
 				return;

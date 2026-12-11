@@ -143,3 +143,39 @@ test('each kind of content has its own permission', async () => {
 		assert.equal((await call('GET', path, undefined, writer)).status, 403, path);
 	}
 });
+
+test('a category in another language brings the translated posts and addresses with it', async () => {
+	const kabar = await category('Warta');
+	const entry = await publish(await post('Panen Raya', kabar.id));
+	// Translated before its category is
+	const copy = await ok('POST', `/posts/${entry.id}/translations`, { locale: 'en' });
+	assert.equal(copy.category_id, null);
+
+	const news = await ok('POST', '/post-categories', { name: 'Harvest', locale: 'en', is_active: true, translation_of: kabar.id });
+	assert.equal(news.translation_group, kabar.translation_group);
+	assert.equal((await ok('GET', `/posts/${copy.id}`)).category_id, news.id);
+	await fails('POST', '/post-categories', { name: 'Again', locale: 'en', is_active: true, translation_of: kabar.id }, 400, /already has a version/);
+	await fails('PUT', `/post-categories/${news.id}`, { locale: 'id' }, 400, /already has a version/);
+
+	await ok('POST', `/posts/${copy.id}/publish`);
+	const listing = async (query: string) => (await call('GET', `/posts/public?${query}`)).data;
+	// An address leads to the visitor's version, and without a choice is shown as it is
+	assert.equal((await listing('category=warta&locale=en')).category_slug, 'harvest');
+	assert.equal((await listing('category=harvest&locale=id')).category_slug, 'warta');
+	const asWritten = await listing('category=harvest');
+	assert.deepEqual([asWritten.category, asWritten.posts.length], ['Harvest', 1]);
+
+	// A block that names one language's category shows the posts of the page's language
+	const page = await ok('POST', '/pages', { title: 'Panen', locale: 'en', is_home: false });
+	const block = createBlockSection('latest-posts');
+	(block.block as { category_id: string }).category_id = kabar.id;
+	await ok('PUT', `/pages/${page.id}/document`, { revision: page.revision, document: { sections: [block] } });
+	const shown = await ok('POST', `/pages/${page.id}/publish`).then(() => call('GET', `/pages/public/slug/${page.slug}?locale=en`));
+	assert.deepEqual(Object.values(shown.data.blocks as Record<string, { posts: { title: string }[] }>)[0].posts.map((item) => item.title), ['Panen Raya']);
+
+	// Made by hand with the same address, it belongs to the category too
+	const manual = await category('Warta', { locale: 'en', slug: 'warta' });
+	assert.notEqual(manual.translation_group, kabar.translation_group);
+	const agenda = await category('Agenda Kota', { slug: 'agenda-kota' });
+	assert.equal((await category('City', { locale: 'en', slug: 'agenda-kota' })).translation_group, agenda.translation_group);
+});
