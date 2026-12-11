@@ -6,5 +6,6 @@ export * from './galleries.schema';
 export * from './settings.schema';
 export * from './refresh-tokens.schema';
 export * from './faqs.schema';
+export * from './module-versions.schema';
 // Installed modules (src/modules)
 export * from '../../../modules/_generated/schema';

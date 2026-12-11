@@ -11,6 +11,7 @@ Each folder here is one installed module. Uninstalled modules wait in `module-st
 | `npm run module:add <name>` | Move a module and its dependencies from the store, then sync |
 | `npm run module:remove <name>` | Move a module back to the store, then sync |
 | `npm run module:sync` | Regenerate `_generated/` and module pages after editing a `module.json` |
+| `npm run db:upgrade` | Run the data upgrades of modules that have a newer version than the database |
 | `npm run db:sync-permissions` | Insert missing permission keys into the database |
 | `npm run db:seed:demo` | Fill empty modules with demo data (local databases only, unless `-- --allow-remote`). With page-builder this also creates the about, privacy policy and terms pages the footer links to |
 | `npm test` | Run all tests on a throwaway Postgres; `npm test -- rental` runs matching files only |
@@ -18,7 +19,7 @@ Each folder here is one installed module. Uninstalled modules wait in `module-st
 A new module manages records with a name, a description and an active flag. Change the fields in `server/schema.ts`,
 `contracts.ts`, the service and the form. The files it starts from are in `scripts/module-template/`.
 
-After `module:add`: `db:generate`, review the SQL, `db:migrate`, `db:sync-permissions`.
+After `module:add`: `db:generate`, review the SQL, `db:migrate`, `db:upgrade`, `db:sync-permissions`.
 After `module:remove`: `db:generate` produces `DROP TABLE` statements, which delete data. Review before migrating.
 
 `module:remove` refuses to run while another module depends on the target, or while code
@@ -26,7 +27,7 @@ outside it still imports from it.
 
 ```
 <name>/
-├── module.json     name, dependsOn, schemas, routes, pages
+├── module.json     name, version, dependsOn, schemas, routes, pages
 ├── permissions.ts  default export: permission list (optional)
 ├── menu.ts         default export: sidebar entries (optional); `area: 'website'` puts one in the Website sidebar
 ├── widgets.ts      default export: dashboard blocks (optional)
@@ -41,8 +42,33 @@ outside it still imports from it.
 ├── ui/             apis, hooks, components
 │   └── public.ts   what the screens of other modules may use
 ├── pages/          page components, mounted into src/app by module:sync
+├── upgrades/       `2.ts`, `3.ts`… data changes between versions, run by `db:upgrade` (optional)
 └── tests/          `*.test.ts`, run by `npm test` (optional)
 ```
+
+## Versions and upgrades
+
+Migrations change the shape of the tables; upgrade scripts change the data already in them. When a new
+version of a module needs the latter, raise `version` in `module.json`, add `upgrades/<version>.ts`
+and run `npm run module:sync`:
+
+```ts
+import { sql } from 'drizzle-orm';
+import type { TModuleUpgrade } from '@/types/module';
+
+const upgrade: TModuleUpgrade = (tx) => tx.execute(sql`UPDATE customers SET company = name WHERE company IS NULL`);
+
+export default upgrade;
+```
+
+A project that takes the new version runs `db:generate`, `db:migrate` and then `db:upgrade`, which
+belongs in every deployment. The database records the version it reached in `module_versions`.
+
+- Use `tx` for all work. A script that fails changes nothing and runs again next time.
+- A new installation runs every script too, so each must be harmless on empty tables.
+- Write plain SQL rather than importing `server/schema`: later versions change the schema, not old scripts.
+- Never drop a column in the version that moves its data, because `db:migrate` runs first. Add the new
+  column and copy into it; drop the old one in a later version.
 
 ## Rules
 

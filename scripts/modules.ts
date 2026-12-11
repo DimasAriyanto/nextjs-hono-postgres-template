@@ -3,7 +3,7 @@
  *
  *   new <name>        scaffold a module from scripts/module-template/ (`--plural=` if adding "s" is wrong)
  *   sync              wire the installed modules into the app
- *   list              show installed and available modules
+ *   list              show installed and available modules and their versions
  *   add <name...>     move modules (and their dependencies) from module-store/ into src/modules/
  *   remove <name...>  move modules back into module-store/
  *
@@ -11,7 +11,7 @@
  * survive a remove/add round trip.
  *
  * `sync` writes `src/modules/_generated/*` (API routes, DB schema, permissions, sidebar menu,
- * dashboard widgets, demo seeds, home page, public header/footer and sitemap) and
+ * dashboard widgets, demo seeds, data upgrades, home page, public header/footer and sitemap) and
  * a thin `page.tsx` in `src/app` for each module page. Everything it writes is derived from the
  * module folders. Routes are emitted as a static `.route()` chain (not a runtime loop) because the
  * Hono RPC client infers its types from that chain.
@@ -22,6 +22,8 @@ import path from 'node:path';
 type TModuleConfig = {
 	name: string;
 	description?: string;
+	/** Raised when existing data has to change; `upgrades/<version>.ts` does the changing */
+	version?: number;
 	dependsOn?: string[];
 	/** Files (relative to the module, no extension) that export Drizzle tables */
 	schemas?: string[];
@@ -30,7 +32,7 @@ type TModuleConfig = {
 	pages?: { path: string; file: string }[];
 };
 
-type TModule = TModuleConfig & { hasPermissions: boolean; hasMenu: boolean; hasWidgets: boolean; hasListeners: boolean; hasSeed: boolean; hasHome: boolean; hasSite: boolean; hasSitemap: boolean };
+type TModule = TModuleConfig & { version: number; upgrades: number[]; hasPermissions: boolean; hasMenu: boolean; hasWidgets: boolean; hasListeners: boolean; hasSeed: boolean; hasHome: boolean; hasSite: boolean; hasSitemap: boolean };
 
 const ROOT = path.resolve(__dirname, '..');
 const SRC_DIR = path.join(ROOT, 'src');
@@ -66,7 +68,27 @@ function readConfig(root: string, folder: string): TModuleConfig {
 	const config = JSON.parse(fs.readFileSync(configPath, 'utf8')) as TModuleConfig;
 	if (config.name !== folder) fail(`${path.relative(ROOT, configPath)} has name "${config.name}"`);
 
+	const { version = 1 } = config;
+	if (!Number.isInteger(version) || version < 1) fail(`${folder}: version must be a whole number from 1`);
+
 	return config;
+}
+
+/** The versions that have a script in upgrades/ */
+function readUpgrades(dir: string, config: TModuleConfig): number[] {
+	const folder = path.join(dir, 'upgrades');
+	if (!fs.existsSync(folder)) return [];
+
+	return fs
+		.readdirSync(folder)
+		.map((file) => {
+			const step = Number(/^([1-9]\d*)\.ts$/.exec(file)?.[1]);
+			if (!(step >= 2)) fail(`${config.name}: upgrades/${file} must be named after the version it leads to, like 2.ts`);
+			if (step > (config.version ?? 1)) fail(`${config.name}: upgrades/${file} is newer than "version" in module.json`);
+
+			return step;
+		})
+		.sort((a, b) => a - b);
 }
 
 function readModules(): TModule[] {
@@ -87,6 +109,8 @@ function readModules(): TModule[] {
 
 			return {
 				...config,
+				version: config.version ?? 1,
+				upgrades: readUpgrades(dir, config),
 				hasPermissions: fs.existsSync(path.join(dir, 'permissions.ts')),
 				hasMenu: fs.existsSync(path.join(dir, 'menu.ts')),
 				hasWidgets: fs.existsSync(path.join(dir, 'widgets.ts')),
@@ -164,6 +188,23 @@ function renderSeeds(modules: TModule[]) {
 	const items = withSeed.map((m) => `\n\t{ module: '${m.name}', run: ${identifier(m.name, 'Seed')} },`).join('');
 
 	return render(imports.join('\n'), `/** Demo data, dependencies first */\nexport const MODULE_SEEDS: { module: string; run: TModuleSeed }[] = [${items}\n];`);
+}
+
+function renderUpgrades(modules: TModule[]) {
+	const ordered = inDependencyOrder(modules);
+	const name = (m: TModule, step: number) => identifier(m.name, `Upgrade${step}`);
+	const imports = [
+		"import type { TModuleUpgrades } from '@/types/module';",
+		...ordered.flatMap((m) => m.upgrades.map((step) => `import ${name(m, step)} from '@/modules/${m.name}/upgrades/${step}';`)),
+	];
+	const items = ordered
+		.map((m) => {
+			const steps = m.upgrades.map((step) => `${step}: ${name(m, step)}`).join(', ');
+			return `\n\t{ module: '${m.name}', version: ${m.version}, upgrades: ${steps ? `{ ${steps} }` : '{}'} },`;
+		})
+		.join('');
+
+	return render(imports.join('\n'), `/** Dependencies first */\nexport const MODULE_UPGRADES: TModuleUpgrades[] = [${items}\n];`);
 }
 
 function renderHome(modules: TModule[]) {
@@ -254,6 +295,7 @@ function sync() {
 		'menu.ts': renderList(withMenu, 'menu', 'MODULE_MENU', 'TModuleMenuItem'),
 		'widgets.ts': renderList(withWidgets, 'widgets', 'MODULE_WIDGETS', 'TModuleWidget'),
 		'seeds.ts': renderSeeds(modules),
+		'upgrades.ts': renderUpgrades(modules),
 		'home.ts': home,
 		'site.ts': renderSite(modules),
 		'sitemap.ts': renderSitemap(modules),
@@ -313,7 +355,8 @@ function add(requested: string[]) {
 Next steps:
   1. npm run db:generate       review the new SQL (skip if nothing changed)
   2. npm run db:migrate
-  3. npm run db:sync-permissions`);
+  3. npm run db:upgrade
+  4. npm run db:sync-permissions`);
 }
 
 function sourceFiles(dir: string): string[] {
@@ -470,9 +513,9 @@ function list() {
 		const folders = listFolders(root);
 		if (folders.length === 0) console.log('  -');
 		for (const folder of folders) {
-			const { description = '', dependsOn = [] } = readConfig(root, folder);
+			const { description = '', dependsOn = [], version = 1 } = readConfig(root, folder);
 			const needs = dependsOn.length ? ` (requires ${dependsOn.join(', ')})` : '';
-			console.log(`  ${folder.padEnd(20)}${description}${needs}`);
+			console.log(`  ${folder.padEnd(20)}${`v${version}`.padEnd(5)}${description}${needs}`);
 		}
 	};
 

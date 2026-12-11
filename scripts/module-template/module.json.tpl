@@ -1,5 +1,6 @@
 {
 	"name": "__kebab__",
+	"version": 1,
 	"description": "__Titles__ and their details",
 	"dependsOn": [],
 	"schemas": ["server/schema"],

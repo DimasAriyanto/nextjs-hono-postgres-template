@@ -1,5 +1,6 @@
 {
 	"name": "product",
+	"version": 1,
 	"description": "Products and services, with categories",
 	"dependsOn": [],
 	"schemas": ["server/schema"],

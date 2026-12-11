@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { Metadata } from 'next';
 import type { ComponentType, ReactNode } from 'react';
 import type { TMenuPermissionKey } from '@/constants/permissions';
+import type { TTransaction } from '@/server/events';
 
 /** A sidebar entry contributed by a module (see `src/modules/<name>/menu.ts`) */
 export type TModuleMenuItem = {
@@ -42,3 +43,12 @@ export type TModuleSeed = () => Promise<string>;
  * to show yet. At most one installed module may provide this.
  */
 export type TModuleHome = () => Promise<{ metadata: Metadata; content: ReactNode } | null>;
+
+/**
+ * Brings a module's data from the version before to this one (see `src/modules/<name>/upgrades/`).
+ * Must be harmless on empty tables, because a new installation runs it too.
+ */
+export type TModuleUpgrade = (tx: TTransaction) => Promise<unknown>;
+
+/** The version of an installed module and the upgrades that lead to it, by version number */
+export type TModuleUpgrades = { module: string; version: number; upgrades: Record<number, TModuleUpgrade> };

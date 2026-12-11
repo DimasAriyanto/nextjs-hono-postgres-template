@@ -1,5 +1,6 @@
 {
 	"name": "invoice",
+	"version": 1,
 	"description": "Invoices with line items, numbering and print",
 	"dependsOn": ["customer", "product"],
 	"schemas": ["server/schema"],
