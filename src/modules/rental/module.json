@@ -1,5 +1,6 @@
 {
 	"name": "rental",
+	"version": 1,
 	"description": "Rentals by date range, with unit stock, availability and returns",
 	"dependsOn": ["customer", "invoice"],
 	"schemas": ["server/schema"],

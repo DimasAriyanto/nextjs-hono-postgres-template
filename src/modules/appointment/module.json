@@ -1,5 +1,6 @@
 {
 	"name": "appointment",
+	"version": 1,
 	"description": "Hourly appointments per staff, room or field, with a daily schedule",
 	"dependsOn": ["customer", "product", "invoice"],
 	"schemas": ["server/schema"],
