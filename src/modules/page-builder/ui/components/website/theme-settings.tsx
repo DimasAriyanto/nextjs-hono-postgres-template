@@ -12,6 +12,8 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import type { TContentLocale } from '@/contracts';
+import { CONTENT_LOCALE_LABELS, ContentLocaleSwitcher } from '@/features/setting/components/tabs/content-locale-switcher';
 import { useCanManageSettings } from '@/features/setting/components/website';
 import { useSettings, useUpdateSettings } from '@/features/setting/hooks/use-setting';
 import { toastMutationError } from '@/libs/toast';
@@ -91,7 +93,9 @@ function SwitchItem({ title, description, checked, onChange, disabled, children 
 	);
 }
 
-function ThemeForm({ initial, initialPrimary }: { initial: TTheme; initialPrimary: string }) {
+function ThemeForm({ initial, initialPrimary, defaultLocale }: { initial: TTheme; initialPrimary: string; defaultLocale: TContentLocale }) {
+	const [locale, setLocale] = useState(defaultLocale);
+	const translating = locale === defaultLocale ? undefined : locale;
 	const canManage = useCan('menu.appearance.manage');
 	// The primary color is an application setting, with its own permission
 	const canManagePrimary = useCanManageSettings();
@@ -161,6 +165,10 @@ function ThemeForm({ initial, initialPrimary }: { initial: TTheme; initialPrimar
 				)}
 			</div>
 			<Separator className="mb-6" />
+			<div className="mb-6 flex flex-wrap items-center gap-x-3">
+				<ContentLocaleSwitcher value={locale} onChange={setLocale} />
+				<p className="text-muted-foreground mb-4 text-sm">For the button labels and the copyright text. Blank ones show the {CONTENT_LOCALE_LABELS[defaultLocale]} text.</p>
+			</div>
 
 			<div className="grid min-w-0 gap-8 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
 				<div className="grid min-w-0 gap-8">
@@ -183,7 +191,7 @@ function ThemeForm({ initial, initialPrimary }: { initial: TTheme; initialPrimar
 							<SwitchItem title="Mega menu" description="Show nested navigation in a wider panel." checked={theme.megaMenu} onChange={(value) => set('megaMenu', value)} disabled={!canManage} />
 							<SwitchItem title="Sticky header" description="Keep the header at the top while the page scrolls." checked={theme.stickyHeader} onChange={(value) => set('stickyHeader', value)} disabled={!canManage} />
 						</div>
-						<HeaderButtons value={theme.headerButtons} onChange={(value) => set('headerButtons', value)} disabled={!canManage} />
+						<HeaderButtons value={theme.headerButtons} onChange={(value) => set('headerButtons', value)} disabled={!canManage} translating={translating} />
 					</Section>
 
 					<Section title="Footer" description="The arrangement of the footer of the public website.">
@@ -227,7 +235,14 @@ function ThemeForm({ initial, initialPrimary }: { initial: TTheme; initialPrimar
 								{theme.showCopyright && (
 									<div className="flex items-center gap-2">
 										<span className="text-muted-foreground text-sm" aria-hidden="true">©</span>
-										<Input aria-label="Copyright text" maxLength={200} placeholder="Left blank: year, website name. All rights reserved." value={theme.copyrightText} onChange={(e) => set('copyrightText', e.target.value)} disabled={!canManage} />
+										<Input
+											aria-label={translating ? `Copyright text (${CONTENT_LOCALE_LABELS[translating]})` : 'Copyright text'}
+											maxLength={200}
+											placeholder={(translating && theme.copyrightText) || 'Left blank: year, website name. All rights reserved.'}
+											value={translating ? (theme.copyrightTranslations[translating] ?? '') : theme.copyrightText}
+											onChange={(e) => (translating ? set('copyrightTranslations', { ...theme.copyrightTranslations, [translating]: e.target.value }) : set('copyrightText', e.target.value))}
+											disabled={!canManage}
+										/>
 									</div>
 								)}
 							</SwitchItem>
@@ -274,7 +289,7 @@ export function ThemeSettings() {
 	const theme = useTheme();
 	const settings = useSettings();
 
-	if (theme.data && settings.data) return <ThemeForm initial={theme.data.data} initialPrimary={settings.data.data.primary_color ?? ''} />;
+	if (theme.data && settings.data) return <ThemeForm initial={theme.data.data} initialPrimary={settings.data.data.primary_color ?? ''} defaultLocale={settings.data.data.default_content_locale} />;
 	if (theme.isError || settings.isError) return <p className="text-muted-foreground text-sm">The theme could not be loaded.</p>;
 
 	return <Skeleton className="h-96 w-full" />;

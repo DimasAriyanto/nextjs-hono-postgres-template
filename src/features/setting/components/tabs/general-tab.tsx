@@ -2,13 +2,15 @@
 
 import Image from 'next/image';
 import { X } from 'lucide-react';
+import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { FileUpload } from '@/components/ui/file-upload';
-import type { TSetting, TUpdateSettingRequest } from '@/contracts';
+import { DEFAULT_CONTENT_LOCALE, type TContentLocale, type TSetting, type TUpdateSettingRequest } from '@/contracts';
+import { ContentLocaleSwitcher } from './content-locale-switcher';
 
 interface GeneralTabProps {
 	form: UseFormReturn<TUpdateSettingRequest>;
@@ -21,6 +23,9 @@ interface GeneralTabProps {
 }
 
 export function GeneralTab({ form, isSaving, settings, logoFiles, onLogoFilesChange, replacingLogo, onReplacingLogoChange }: GeneralTabProps) {
+	const defaultLocale = settings?.default_content_locale ?? DEFAULT_CONTENT_LOCALE;
+	const [chosenLocale, setChosenLocale] = useState<TContentLocale>();
+	const locale = chosenLocale ?? defaultLocale;
 	return (
 		<Card>
 			<CardContent className="pt-6 space-y-4">
@@ -62,19 +67,30 @@ export function GeneralTab({ form, isSaving, settings, logoFiles, onLogoFilesCha
 					</FormItem>
 				)} />
 
-				<FormField control={form.control} name="description" render={({ field }) => (
-					<FormItem>
-						<FormLabel>Description</FormLabel>
-						<FormControl>
-							<Textarea
-								{...field}
-								disabled={isSaving}
-								rows={3}
-							/>
-						</FormControl>
-						<FormMessage />
-					</FormItem>
-				)} />
+				<div>
+					<ContentLocaleSwitcher value={locale} onChange={setChosenLocale} />
+					<FormField
+						key={locale}
+						control={form.control}
+						name={locale === defaultLocale ? 'description' : `translations.description.${locale}`}
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Description</FormLabel>
+								<FormControl>
+									<Textarea
+										{...field}
+										value={field.value ?? ''}
+										placeholder={locale === defaultLocale ? undefined : (form.getValues('description') ?? '')}
+										disabled={isSaving}
+										rows={3}
+									/>
+								</FormControl>
+								{locale !== defaultLocale && <p className="text-muted-foreground text-sm">Left blank, visitors read the default language.</p>}
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+				</div>
 			</CardContent>
 		</Card>
 	);

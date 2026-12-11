@@ -130,6 +130,9 @@ export type TSeoEntry = TSeoFields & {
 
 // ---------- theme ----------
 
+/** Versions of a text in the languages besides the default one, which the main field holds */
+const translations = (max: number) => z.partialRecord(z.enum(CONTENT_LOCALES), optionalText(max)).default({});
+
 const color = z.union([z.literal(''), z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a color such as #171717')]);
 
 export const HEADER_LAYOUTS = ['classic', 'stacked', 'centered', 'actions'] as const;
@@ -150,6 +153,7 @@ export const themeSchema = z.object({
 			z.object({
 				id: z.string().min(1).max(64),
 				label: z.string().trim().min(1, 'Every button needs a label').max(40),
+				labels: translations(40),
 				url: linkUrl,
 				newTab: z.boolean(),
 				variant: z.enum(BUTTON_VARIANTS),
@@ -165,6 +169,7 @@ export const themeSchema = z.object({
 	showSocialLinks: z.boolean(),
 	showCopyright: z.boolean(),
 	copyrightText: optionalText(200),
+	copyrightTranslations: translations(200),
 });
 export type TTheme = z.infer<typeof themeSchema>;
 
@@ -182,6 +187,7 @@ export const DEFAULT_THEME: TTheme = {
 	showSocialLinks: true,
 	showCopyright: true,
 	copyrightText: '',
+	copyrightTranslations: {},
 };
 
 // ---------- website information beyond the core settings ----------
@@ -192,6 +198,7 @@ const laterText = (max: number) => optionalText(max).default('');
 export const informationSchema = z.object({
 	legalName: optionalText(200),
 	tagline: optionalText(200),
+	taglineTranslations: translations(200),
 	faviconUrl: sourceUrl,
 	// The first phone number itself is the one of the application settings
 	phoneExtension: laterText(10),
@@ -209,6 +216,7 @@ export type TInformation = z.infer<typeof informationSchema>;
 export const DEFAULT_INFORMATION: TInformation = {
 	legalName: '',
 	tagline: '',
+	taglineTranslations: {},
 	faviconUrl: '',
 	phoneExtension: '',
 	phone2: '',

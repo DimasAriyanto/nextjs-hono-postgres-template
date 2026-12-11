@@ -53,7 +53,8 @@ const geistMono = Geist_Mono({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-	const [{ data }, locale] = await Promise.all([getSettings(), getLocale()]);
+	const locale = await getLocale();
+	const { data } = await getSettings(locale as TContentLocale);
 	const appUrl = getAppUrl();
 	const ogImage = data.og_image_url || data.logo_url;
 
@@ -89,7 +90,8 @@ export default async function RootLayout({
 }: Readonly<{
 	children: React.ReactNode;
 }>) {
-	const [{ data }, locale] = await Promise.all([getSettings(), getLocale()]);
+	const locale = await getLocale();
+	const { data } = await getSettings(locale as TContentLocale);
 	const primaryColor = data.primary_color;
 	const { ga_id: gaId, gtm_id: gtmId } = data;
 
