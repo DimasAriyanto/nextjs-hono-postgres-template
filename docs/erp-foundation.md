@@ -1,0 +1,117 @@
+# Rancangan fondasi ERP
+
+Status: **rancangan, belum dikerjakan.** Dikerjakan setelah template selesai.
+
+## Tujuan
+
+Template ini mempercepat project: pasang modul, sesuaikan, selesai. Fondasi di bawah membuatnya juga sanggup menjadi dasar ERP, dan memberi project custom data perusahaan yang mereka butuhkan.
+
+Prinsip:
+
+1. **Modul bawaan tidak diedit di project.** Kebutuhan khusus ditambahkan sebagai modul tambahan.
+2. **Satu perusahaan tetap bawaan.** Pilihan perusahaan dan cabang tidak terlihat sampai data kedua dibuat.
+3. **Fondasi ada di core**, karena modul transaksi bergantung padanya.
+4. **Data lama tidak hilang.** Setiap tahap membawa skrip pemindahan data.
+
+## Tahap 0: syarat di template
+
+| Pekerjaan | Isi | Selesai bila |
+|---|---|---|
+| Scaffold | `npm run module:new <nama>` membuat modul CRUD lengkap dengan tes | Modul hasil scaffold lolos tes tanpa diubah |
+| Pintu masuk modul | Tiap modul punya `server/public.ts`; modul lain hanya boleh mengimpor dari sana (dijaga ESLint) | `invoice`, `rental`, `appointment`, `payment` tidak lagi mengimpor repository modul lain |
+| Kejadian antar modul | Modul mendaftarkan penangan, misalnya saat invoice terbit; berjalan dalam transaksi yang sama | Pola `invoice/server/settlement.ts` jadi pola umum |
+| Versi dan upgrade | `version` di `module.json`, skrip di `upgrades/`, tercatat di tabel `module_versions`, dijalankan `npm run db:upgrade` | Project lama yang memasang modul versi baru mendapat perubahan datanya |
+
+Migrasi skema tetap dibuat per project, seperti sekarang.
+
+## Tahap 1: perusahaan dan cabang
+
+Mengikuti pola Odoo: **cabang adalah perusahaan yang punya induk.** Satu mekanisme melayani keduanya.
+
+| Tabel | Isi utama |
+|---|---|
+| `companies` | `parent_id` (kosong untuk perusahaan, terisi untuk cabang), kode, nama, nama resmi, bentuk badan usaha, NPWP, status PKP, alamat, logo, mata uang, zona waktu, aktif |
+| `user_companies` | perusahaan yang boleh diakses tiap pengguna, dengan satu perusahaan bawaan |
+
+Perusahaan dan akses:
+
+- Perusahaan pertama dibuat dari pengaturan yang sekarang (nama, alamat, kontak).
+- Cabang mewarisi mata uang, NPWP, dan status PKP induknya selama tidak diisi sendiri.
+- Hak akses ke perusahaan **tidak** otomatis memberi akses ke cabangnya; tiap cabang diberikan sendiri.
+- Pengguna memilih perusahaan di pojok atas, dan boleh memilih beberapa sekaligus untuk melihat data gabungan.
+- Peran bisa dibatasi per perusahaan: `user_role_links` mendapat `company_id` (kosong berarti semua).
+
+Data:
+
+| Jenis data | `company_id` |
+|---|---|
+| Dokumen transaksi (invoice, payment, rental, appointment) | Wajib |
+| Data master (customer, product) | Opsional: kosong berarti dipakai bersama, terisi berarti milik perusahaan itu |
+
+- Dokumen baru masuk ke perusahaan yang sedang dipilih. Kalau beberapa dipilih, perusahaan utama yang dipakai.
+- Dokumen hanya boleh memakai data master milik perusahaannya atau data bersama.
+- Repository wajib memfilter lewat satu fungsi bersama. Tiap modul punya tes bahwa data perusahaan A tidak terlihat oleh pengguna perusahaan B.
+
+## Jenis perusahaan
+
+Dua hal berbeda yang sama-sama sering diminta:
+
+**Bentuk badan usaha** (PT, CV, UD, firma, koperasi, yayasan, perorangan). Kolom di `companies`, juga di customer dan nantinya pemasok. Dipakai untuk kop dokumen dan data pajak. Daftarnya bisa ditambah per project.
+
+**Bidang usaha** (jasa, retail, rental, klinik, manufaktur). Berupa **profil usaha**: berkas di `presets/` yang menentukan modul yang dipasang, format nomor dokumen, peran bawaan, dan data contoh.
+
+```
+npm run preset:apply rental
+```
+
+Profil hanya dipakai saat menyiapkan project. Setelah itu tidak ada kode yang bercabang berdasarkan bidang usaha; perbedaan perilaku dibuat sebagai modul tambahan.
+
+## Tahap 2: penomoran dokumen
+
+Sekarang `invoice` dan `payment` masing-masing punya tabel urutan per tahun.
+
+- Satu tabel `document_sequences`: perusahaan, jenis dokumen, periode, nomor terakhir. Cabang punya urutan sendiri karena ia juga perusahaan.
+- Format bisa diatur, misalnya `INV-{YYYY}-{0000}` atau `{KODE}/INV/{YY}{MM}/{000}`, dengan `{KODE}` dari perusahaan atau cabangnya.
+- Nomor diberikan saat dokumen terbit, dalam transaksi yang sama, seperti sekarang.
+- Nomor terakhir di tabel lama dipindahkan, supaya urutan tidak mengulang.
+
+## Tahap 3: jejak perubahan
+
+- Tabel `audit_logs`: perusahaan, entitas, id, aksi, perubahan (JSON), pelaku, waktu.
+- Ditulis dari lapisan service, dalam transaksi yang sama.
+- Kata sandi dan token tidak pernah dicatat.
+
+## Tahap 4: status dan persetujuan
+
+- Tiap jenis dokumen mendeklarasikan status dan perpindahan yang sah di satu tempat.
+- Persetujuan bersifat opsional: aturan berisi jenis dokumen, batas nilai, dan peran penyetuju.
+- Dikerjakan saat ada modul yang membutuhkannya, misalnya purchasing.
+
+## Tahap 5: data bersama untuk ERP
+
+| Data | Rancangan |
+|---|---|
+| Kontak | Modul `contact` dengan peran pelanggan dan pemasok, menggantikan `customer` |
+| Pajak | Tabel tarif pajak, menggantikan angka `tax_rate` yang diketik per invoice |
+| Satuan | Tabel satuan dan konversinya |
+| Mata uang asing | Ditunda sampai ada project yang memerlukan |
+
+Penggantian `customer` menjadi `contact` mengubah modul yang sudah ada. Kalau jadi, kerjakan sebelum banyak modul baru bergantung pada `customer`.
+
+## Urutan
+
+```
+Tahap 0 → 1 → 2 → 3 → project ERP dibuat di repo terpisah → 4 dan 5 sesuai kebutuhan modul
+```
+
+Tahap 1 didahulukan karena menyentuh semua tabel transaksi; makin banyak modul, makin mahal.
+
+## Sudah diputuskan
+
+- Cabang adalah perusahaan yang punya induk, seperti Odoo.
+- Data master bisa dipakai bersama atau dimiliki satu perusahaan, ditentukan oleh `company_id`.
+
+## Yang belum diputuskan
+
+1. Bidang usaha mana yang paling sering dikerjakan? Itu yang dibuatkan profil pertama.
+2. Apakah `contact` jadi menggantikan `customer`?
