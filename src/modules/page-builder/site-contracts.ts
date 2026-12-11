@@ -186,19 +186,23 @@ export const DEFAULT_THEME: TTheme = {
 
 // ---------- website information beyond the core settings ----------
 
-const coordinate = (limit: number) =>
-	z.string().trim().max(20).refine((value) => value === '' || (/^-?\d+(\.\d+)?$/.test(value) && Math.abs(Number(value)) <= limit), 'Not a valid coordinate');
+// Added later, so information saved before them still reads
+const laterText = (max: number) => optionalText(max).default('');
 
 export const informationSchema = z.object({
 	legalName: optionalText(200),
 	tagline: optionalText(200),
 	faviconUrl: sourceUrl,
+	// The first phone number itself is the one of the application settings
+	phoneExtension: laterText(10),
+	phone2: laterText(40),
+	phone2Extension: laterText(10),
+	mobile: laterText(40),
+	whatsapp: laterText(40),
 	city: optionalText(100),
 	province: optionalText(100),
 	postalCode: optionalText(20),
 	country: optionalText(100),
-	latitude: coordinate(90),
-	longitude: coordinate(180),
 });
 export type TInformation = z.infer<typeof informationSchema>;
 
@@ -206,12 +210,15 @@ export const DEFAULT_INFORMATION: TInformation = {
 	legalName: '',
 	tagline: '',
 	faviconUrl: '',
+	phoneExtension: '',
+	phone2: '',
+	phone2Extension: '',
+	mobile: '',
+	whatsapp: '',
 	city: '',
 	province: '',
 	postalCode: '',
 	country: '',
-	latitude: '',
-	longitude: '',
 };
 
 export const siteQuerySchema = z.object({ locale: z.enum(CONTENT_LOCALES).optional() });

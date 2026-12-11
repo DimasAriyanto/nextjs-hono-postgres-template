@@ -252,6 +252,7 @@ export const AppHeader = ({ settings, site }: AppHeaderProps) => {
 								<a href={`tel:${settings.contact_phone}`} className="flex items-center gap-1.5 font-medium">
 									<Phone className="size-3.5" />
 									{settings.contact_phone}
+									{site?.phoneExtension && ` ext. ${site.phoneExtension}`}
 								</a>
 							)}
 							{settings?.contact_email && (

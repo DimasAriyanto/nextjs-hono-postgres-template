@@ -5,12 +5,9 @@ import { getAppUrl, toJsonLdScript } from '@/libs/seo';
 import { Icon } from '@/components/icon';
 import { getSocialPlatform } from '@/components/social-platforms';
 import type { TSetting } from '@/contracts';
+import { isEmbeddableMapsUrl } from '@/contracts';
 
 /** Only Google Maps' dedicated embed URL format is allowed to be framed — regular share/place links refuse to render inside an <iframe>. */
-function isEmbeddableMapsUrl(url: string): boolean {
-	return url.includes('/maps/embed') || url.includes('output=embed');
-}
-
 /**
  * `LocalBusiness` JSON-LD so this page can surface in local/"near me" search and Google Maps.
  * Only emitted when an address is configured — that's the minimum Google expects for the type.

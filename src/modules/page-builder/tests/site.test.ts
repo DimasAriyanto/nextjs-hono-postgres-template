@@ -115,17 +115,22 @@ test('theme and information shape the public site', async () => {
 		// Saved without an icon, as themes from before icons were
 		headerButtons: [{ id: 'b1', label: 'Daftar', url: '/register', newTab: false, variant: 'default', size: 'sm' }],
 	});
-	await ok('PUT', '/site/information', { ...DEFAULT_INFORMATION, city: 'Depok', latitude: '-6.4', longitude: '106.8', tagline: 'Selalu ada' });
+	await ok('PUT', '/site/information', { ...DEFAULT_INFORMATION, city: 'Depok', tagline: 'Selalu ada', phoneExtension: '12', mobile: '0812', whatsapp: '0813' });
+
+	// The map comes from the settings, and only an address that can be embedded is used
+	await ok('PUT', '/settings', { maps_url: '<iframe src="https://www.google.com/maps/embed?pb=x"></iframe>' });
 
 	const site = await chrome();
+	assert.deepEqual([site.footer.phoneExtension, site.footer.phones.map((phone: { kind: string }) => phone.kind), site.whatsapp], ['12', ['mobile', 'whatsapp'], '0813']);
 	assert.deepEqual([site.header.layout, site.header.buttons.length, site.colors.accent], ['stacked', 1, '#ff0000']);
 	assert.deepEqual([site.footer.address, site.footer.tagline, site.header.tagline], ['Depok', 'Selalu ada', 'Selalu ada']);
 	assert.equal(site.header.buttons[0].icon, '');
-	assert.match(site.footer.mapUrl, /q=-6\.4,106\.8/);
+	assert.equal(site.footer.mapUrl, 'https://www.google.com/maps/embed?pb=x');
+	await ok('PUT', '/settings', { maps_url: 'https://maps.app.goo.gl/abc' });
+	assert.equal((await chrome()).footer.mapUrl, null);
 
 	// Colors end up in a style tag, so nothing but a color is accepted
 	await fails('PUT', '/site/theme', { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, accent: 'red}body{display:none' } }, 400, /./);
-	await fails('PUT', '/site/information', { ...DEFAULT_INFORMATION, latitude: '200' }, 400, /coordinate/);
 });
 
 test('navigation, SEO and appearance have their own permissions', async () => {

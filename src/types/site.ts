@@ -24,6 +24,9 @@ export type TSiteButton = {
 	icon: string;
 };
 
+/** A number besides the first one, which is part of the application settings */
+export type TSitePhone = { kind: 'phone' | 'mobile' | 'whatsapp'; number: string; extension: string };
+
 export type TSiteHeader = {
 	/** `classic` logo left and links right, `stacked` with a bar above, `centered` links on their own row, `actions` links left, logo centered, buttons right */
 	layout: 'classic' | 'stacked' | 'centered' | 'actions';
@@ -34,6 +37,8 @@ export type TSiteHeader = {
 	buttons: TSiteButton[];
 	/** Shown under the name in the layouts with room for it */
 	tagline?: string;
+	/** Extension of the phone number of the settings */
+	phoneExtension?: string;
 };
 
 export type TSiteFooter = {
@@ -48,6 +53,8 @@ export type TSiteFooter = {
 	copyrightText: string;
 	/** Extra lines of the contact column */
 	address: string;
+	phoneExtension: string;
+	phones: TSitePhone[];
 	mapUrl: string | null;
 	tagline: string;
 };
@@ -59,6 +66,8 @@ export type TSite = {
 	footer: TSiteFooter;
 	/** Empty strings keep the default */
 	colors: TSiteColors;
+	/** Number of the chat button; empty uses the phone number of the settings */
+	whatsapp: string;
 	metadata: Metadata;
 };
 

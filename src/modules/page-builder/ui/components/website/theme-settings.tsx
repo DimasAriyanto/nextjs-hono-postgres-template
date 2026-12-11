@@ -221,7 +221,7 @@ function ThemeForm({ initial, initialPrimary }: { initial: TTheme; initialPrimar
 
 						<div className="divide-y rounded-lg border">
 							<SwitchItem title="Footer menu" description="Show the footer menu on the public website." checked={theme.showFooterMenu} onChange={(value) => set('showFooterMenu', value)} disabled={!canManage} />
-							<SwitchItem title="Location map" description="A map from the latitude and longitude in Information." checked={theme.showFooterMap} onChange={(value) => set('showFooterMap', value)} disabled={!canManage} />
+							<SwitchItem title="Location map" description="The map of the Maps embed URL in Information." checked={theme.showFooterMap} onChange={(value) => set('showFooterMap', value)} disabled={!canManage} />
 							<SwitchItem title="Social media" description="Icons of the social accounts in Information." checked={theme.showSocialLinks} onChange={(value) => set('showSocialLinks', value)} disabled={!canManage} />
 							<SwitchItem title="Copyright" description="A copyright line at the very bottom of the footer." checked={theme.showCopyright} onChange={(value) => set('showCopyright', value)} disabled={!canManage}>
 								{theme.showCopyright && (

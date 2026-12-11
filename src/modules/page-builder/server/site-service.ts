@@ -1,3 +1,5 @@
+import { isEmbeddableMapsUrl } from '@/contracts';
+import { settingService } from '@/server/services/setting.service';
 import { ConflictError, NotFoundError } from '@/server/errors';
 import { DEFAULT_CONTENT_LOCALE } from '@/i18n/config';
 import { blankToNull } from '@/libs/string';
@@ -223,13 +225,14 @@ function globalMetadata(fields: TSeoFields | undefined, faviconUrl: string): TSi
 export const siteService = {
 	/** Everything around the content of a public page */
 	async chrome(locale: string = DEFAULT_CONTENT_LOCALE): Promise<TSite> {
-		const [groups, theme, information, entries, categories, globalSeo] = await Promise.all([
+		const [groups, theme, information, entries, categories, globalSeo, settings] = await Promise.all([
 			menuRepository.findAll(),
 			siteSettingService.theme(),
 			siteSettingService.information(),
 			targetRepository.liveEntries(),
 			targetRepository.categories(),
 			seoRepository.find(locale, 'global'),
+			settingService.getSettings(),
 		]);
 
 		const urls = new Map<string, string>([
@@ -246,7 +249,12 @@ export const siteService = {
 			return group ? resolveItems(group.items, urls, theme.megaMenu) : [];
 		};
 
-		const { latitude, longitude } = information;
+		const mapsUrl = settings.maps_url ?? '';
+		const phones = [
+			{ kind: 'phone' as const, number: information.phone2, extension: information.phone2Extension },
+			{ kind: 'mobile' as const, number: information.mobile, extension: '' },
+			{ kind: 'whatsapp' as const, number: information.whatsapp, extension: '' },
+		].filter((phone) => phone.number);
 
 		return {
 			header: {
@@ -256,6 +264,7 @@ export const siteService = {
 				secondary: menu('header-secondary'),
 				buttons: theme.headerButtons.filter((button) => button.url),
 				tagline: information.tagline,
+				phoneExtension: information.phoneExtension,
 			},
 			footer: {
 				layout: theme.footerLayout,
@@ -267,10 +276,13 @@ export const siteService = {
 				showCopyright: theme.showCopyright,
 				copyrightText: theme.copyrightText,
 				address: [information.city, information.province, information.postalCode, information.country].filter(Boolean).join(', '),
-				mapUrl: theme.showFooterMap && latitude && longitude ? `https://maps.google.com/maps?q=${latitude},${longitude}&z=15&output=embed` : null,
+				mapUrl: theme.showFooterMap && isEmbeddableMapsUrl(mapsUrl) ? mapsUrl : null,
+				phoneExtension: information.phoneExtension,
+				phones,
 				tagline: information.tagline,
 			},
 			colors: theme.colors,
+			whatsapp: information.whatsapp,
 			metadata: globalMetadata(globalSeo?.fields, information.faviconUrl),
 		};
 	},
