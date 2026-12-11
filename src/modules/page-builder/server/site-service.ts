@@ -1,4 +1,4 @@
-import { isEmbeddableMapsUrl } from '@/contracts';
+import { isEmbeddableMapsUrl, translatedText } from '@/contracts';
 import { settingService } from '@/server/services/setting.service';
 import { ConflictError, NotFoundError } from '@/server/errors';
 import { DEFAULT_CONTENT_LOCALE } from '@/i18n/config';
@@ -249,6 +249,9 @@ export const siteService = {
 			return group ? resolveItems(group.items, urls, theme.megaMenu) : [];
 		};
 
+		const text = (base: string, versions: Parameters<typeof translatedText>[1]) => translatedText(base, versions, locale, settings.default_content_locale);
+		const tagline = text(information.tagline, information.taglineTranslations);
+
 		const mapsUrl = settings.maps_url ?? '';
 		const phones = [
 			{ kind: 'phone' as const, number: information.phone2, extension: information.phone2Extension },
@@ -262,8 +265,8 @@ export const siteService = {
 				sticky: theme.stickyHeader,
 				main: menu('header-main'),
 				secondary: menu('header-secondary'),
-				buttons: theme.headerButtons.filter((button) => button.url),
-				tagline: information.tagline,
+				buttons: theme.headerButtons.filter((button) => button.url).map(({ labels, ...button }) => ({ ...button, label: text(button.label, labels) })),
+				tagline,
 				phoneExtension: information.phoneExtension,
 			},
 			footer: {
@@ -274,12 +277,12 @@ export const siteService = {
 				secondary: menu('footer-secondary'),
 				showSocialLinks: theme.showSocialLinks,
 				showCopyright: theme.showCopyright,
-				copyrightText: theme.copyrightText,
+				copyrightText: text(theme.copyrightText, theme.copyrightTranslations),
 				address: [information.city, information.province, information.postalCode, information.country].filter(Boolean).join(', '),
 				mapUrl: theme.showFooterMap && isEmbeddableMapsUrl(mapsUrl) ? mapsUrl : null,
 				phoneExtension: information.phoneExtension,
 				phones,
-				tagline: information.tagline,
+				tagline,
 			},
 			colors: theme.colors,
 			whatsapp: information.whatsapp,

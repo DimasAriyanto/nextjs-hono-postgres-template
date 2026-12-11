@@ -50,6 +50,7 @@ export function SettingWrapper() {
 			? {
 				app_name: settings.app_name,
 				description: settings.description ?? '',
+				translations: { description: settings.translations.description },
 				logo_url: settings.logo_url ?? '',
 				contact_email: settings.contact_email ?? '',
 				contact_phone: settings.contact_phone ?? '',

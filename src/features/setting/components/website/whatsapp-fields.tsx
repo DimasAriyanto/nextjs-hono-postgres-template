@@ -9,9 +9,13 @@ import { TagsInput } from '@/components/ui/tags-input';
 import { DEFAULT_CONTENT_LOCALE, type TContentLocale, type TUpdateSettingRequest } from '@/contracts';
 import { ContentLocaleSwitcher } from '../tabs/content-locale-switcher';
 
-/** The chat button: whether it shows, and what it says in each language */
-export function WhatsappFields({ form, disabled }: { form: UseFormReturn<TUpdateSettingRequest>; disabled: boolean }) {
-	const [contentLocale, setContentLocale] = useState<TContentLocale>(DEFAULT_CONTENT_LOCALE);
+/**
+ * The chat button: whether it shows, and what it says in each language. A screen with a
+ * language switcher of its own passes `locale`.
+ */
+export function WhatsappFields({ form, disabled, locale }: { form: UseFormReturn<TUpdateSettingRequest>; disabled: boolean; locale?: TContentLocale }) {
+	const [ownLocale, setOwnLocale] = useState<TContentLocale>(DEFAULT_CONTENT_LOCALE);
+	const contentLocale = locale ?? ownLocale;
 
 	return (
 		<div className="space-y-4">
@@ -35,7 +39,7 @@ export function WhatsappFields({ form, disabled }: { form: UseFormReturn<TUpdate
 
 			<hr className="my-2 border-border" />
 
-			<ContentLocaleSwitcher value={contentLocale} onChange={setContentLocale} />
+			{!locale && <ContentLocaleSwitcher value={contentLocale} onChange={setOwnLocale} />}
 
 			<FormField control={form.control} name={`translations.whatsapp_welcome_message.${contentLocale}`} render={({ field }) => (
 				<FormItem>

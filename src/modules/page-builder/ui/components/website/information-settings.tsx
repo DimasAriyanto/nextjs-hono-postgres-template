@@ -12,6 +12,7 @@ import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { extractMapsEmbedUrl, isEmbeddableMapsUrl, updateSettingSchema, type TSetting, type TUpdateSettingRequest } from '@/contracts';
 import { useCanManageSettings, WhatsappFields } from '@/features/setting/components/website';
+import { CONTENT_LOCALE_LABELS, ContentLocaleSwitcher } from '@/features/setting/components/tabs/content-locale-switcher';
 import { useSettings, useUpdateSettings } from '@/features/setting/hooks/use-setting';
 import { toastMutationError } from '@/libs/toast';
 import { informationSchema, type TInformation } from '@/modules/page-builder/site-contracts';
@@ -33,6 +34,7 @@ const pick = (settings: TSetting): TUpdateSettingRequest => ({
 	social_links: settings.social_links,
 	whatsapp_enabled: settings.whatsapp_enabled,
 	translations: {
+		description: settings.translations.description,
 		whatsapp_welcome_message: settings.translations.whatsapp_welcome_message,
 		whatsapp_greetings: settings.translations.whatsapp_greetings,
 		whatsapp_quick_replies: settings.translations.whatsapp_quick_replies,
@@ -59,6 +61,10 @@ function InformationForm({ initial, settings }: { initial: TInformation; setting
 	const canManageSettings = useCanManageSettings();
 	const [saved, setSaved] = useState(initial);
 	const [values, setValues] = useState(initial);
+	// The language of the texts being written; the other fields are the same in every language
+	const defaultLocale = settings.default_content_locale;
+	const [locale, setLocale] = useState(defaultLocale);
+	const translating = locale === defaultLocale ? undefined : locale;
 	const saveInformation = useContentMutation('site', (data: TInformation) => siteApi.saveInformation(data));
 	const saveSettings = useUpdateSettings();
 	const form = useForm<TUpdateSettingRequest>({ resolver: zodResolver(updateSettingSchema), values: pick(settings) });
@@ -71,12 +77,31 @@ function InformationForm({ initial, settings }: { initial: TInformation; setting
 	const locked = !canManage || saving;
 	const coreLocked = !canManageSettings || saving;
 
-	const set = (key: keyof TInformation, value: string) => setValues((prev) => ({ ...prev, [key]: value }));
+	type TTextInformation = Exclude<keyof TInformation, 'taglineTranslations'>;
+	const set = (key: TTextInformation, value: string) => setValues((prev) => ({ ...prev, [key]: value }));
 	type TTextSetting = 'app_name' | 'description' | 'logo_url' | 'contact_email' | 'contact_phone' | 'address' | 'maps_url';
 	const setCore = (key: TTextSetting, value: string) => form.setValue(key, value, { shouldDirty: true });
 	const text = (key: TTextSetting) => ({ value: core[key] ?? '', onChange: (value: string) => setCore(key, value), disabled: coreLocked, error: errors[key]?.message });
-	const info = (key: keyof TInformation) => ({ value: values[key], onChange: (value: string) => set(key, value), disabled: locked });
+	const info = (key: TTextInformation) => ({ value: values[key], onChange: (value: string) => set(key, value), disabled: locked });
 	const mapsUrl = extractMapsEmbedUrl(core.maps_url ?? '');
+	const labelled = (label: string) => `${label} (${CONTENT_LOCALE_LABELS[locale]})`;
+
+	const tagline = translating
+		? {
+				value: values.taglineTranslations[translating] ?? '',
+				placeholder: values.tagline,
+				onChange: (value: string) => setValues((prev) => ({ ...prev, taglineTranslations: { ...prev.taglineTranslations, [translating]: value } })),
+				disabled: locked,
+			}
+		: { ...info('tagline'), placeholder: 'A short brand message' };
+	const description = translating
+		? {
+				value: core.translations?.description?.[translating] ?? '',
+				placeholder: core.description ?? '',
+				onChange: (value: string) => form.setValue(`translations.description.${translating}`, value, { shouldDirty: true }),
+				disabled: coreLocked,
+			}
+		: { ...text('description'), placeholder: 'A short description' };
 
 	const submit = async () => {
 		const parsed = informationSchema.safeParse(values);
@@ -139,13 +164,18 @@ function InformationForm({ initial, settings }: { initial: TInformation; setting
 					{!canManageSettings && ' Changing those needs access to Settings.'}
 				</p>
 
+				<div className="mb-6 flex flex-wrap items-center gap-x-3">
+					<ContentLocaleSwitcher value={locale} onChange={setLocale} />
+					<p className="text-muted-foreground mb-4 text-sm">For the fields marked with a language. Blank ones show the {CONTENT_LOCALE_LABELS[defaultLocale]} text.</p>
+				</div>
+
 				<div className="grid gap-10">
 					<Section title="Brand identity" description="What represents you on the website and in link previews.">
 						<div className="grid gap-5 sm:grid-cols-2">
 							<IconInput icon={Building2} label="Brand name" {...text('app_name')} />
 							<IconInput icon={Scale} label="Legal name" placeholder="Registered name" {...info('legalName')} />
-							<IconInput icon={Quote} label="Tagline" placeholder="A short brand message" className="sm:col-span-2" {...info('tagline')} />
-							<AreaInput label="Description" placeholder="A short description" rows={4} className="sm:col-span-2" {...text('description')} />
+							<IconInput icon={Quote} label={labelled('Tagline')} className="sm:col-span-2" {...tagline} />
+							<AreaInput label={labelled('Description')} rows={4} className="sm:col-span-2" {...description} />
 						</div>
 						<div className="grid gap-5 md:grid-cols-2">
 							<AssetInput label="Logo" description="Shown in the header and footer." value={core.logo_url ?? ''} onChange={(url) => setCore('logo_url', url)} disabled={coreLocked} />
@@ -183,7 +213,7 @@ function InformationForm({ initial, settings }: { initial: TInformation; setting
 					</Section>
 
 					<Section title="WhatsApp button" description="The floating chat button of the public website.">
-						<WhatsappFields form={form} disabled={coreLocked} />
+						<WhatsappFields form={form} disabled={coreLocked} locale={locale} />
 					</Section>
 				</div>
 			</div>

@@ -8,6 +8,7 @@ import {
 	WEEKDAYS,
 	extractMapsEmbedUrl,
 	isContentLocale,
+	translatedText,
 	type TBusinessHour,
 	type TContentLocale,
 	type TSetting,
@@ -54,6 +55,7 @@ const DEFAULTS: TSetting = {
 	whatsapp_greetings: [],
 	whatsapp_quick_replies: [],
 	translations: {
+		description: { id: '', en: '' },
 		whatsapp_welcome_message: { id: null, en: null },
 		whatsapp_greetings: { id: [], en: [] },
 		whatsapp_quick_replies: { id: [], en: [] },
@@ -63,7 +65,7 @@ const DEFAULTS: TSetting = {
 export class SettingService {
 	/**
 	 * Get all settings, assembled from key/value rows with defaults for anything not yet set.
-	 * Translatable keys (the WhatsApp texts) are
+	 * Translatable keys (the description and the WhatsApp texts) are
 	 * resolved for `contentLocale` — defaulting to the admin-configured default content locale
 	 * (Settings > Regional > Default Language, itself defaulting to `DEFAULT_CONTENT_LOCALE` env
 	 * var) when omitted — falling back to that same default locale, then to defaults. The full
@@ -88,9 +90,12 @@ export class SettingService {
 		const allLocales = <T>(key: TTranslatableSettingKey, fallback: T): Record<TContentLocale, T> =>
 			Object.fromEntries(CONTENT_LOCALES.map((locale) => [locale, perLocale(key, locale, fallback)])) as Record<TContentLocale, T>;
 
+		const description = global(SETTING_KEYS.DESCRIPTION, DEFAULTS.description);
+		const descriptions = allLocales(SETTING_KEYS.DESCRIPTION, '');
+
 		return {
 			app_name: global(SETTING_KEYS.APP_NAME, DEFAULTS.app_name),
-			description: global(SETTING_KEYS.DESCRIPTION, DEFAULTS.description),
+			description: translatedText(description ?? '', descriptions, effectiveLocale, defaultContentLocale) || null,
 			logo_url: global(SETTING_KEYS.LOGO_URL, DEFAULTS.logo_url),
 			contact_email: global(SETTING_KEYS.CONTACT_EMAIL, DEFAULTS.contact_email),
 			contact_phone: global(SETTING_KEYS.CONTACT_PHONE, DEFAULTS.contact_phone),
@@ -114,6 +119,7 @@ export class SettingService {
 			whatsapp_greetings: resolved(SETTING_KEYS.WHATSAPP_GREETINGS, DEFAULTS.whatsapp_greetings),
 			whatsapp_quick_replies: resolved(SETTING_KEYS.WHATSAPP_QUICK_REPLIES, DEFAULTS.whatsapp_quick_replies),
 			translations: {
+				description: descriptions,
 				whatsapp_welcome_message: allLocales(SETTING_KEYS.WHATSAPP_WELCOME_MESSAGE, DEFAULTS.whatsapp_welcome_message),
 				whatsapp_greetings: allLocales(SETTING_KEYS.WHATSAPP_GREETINGS, DEFAULTS.whatsapp_greetings),
 				whatsapp_quick_replies: allLocales(SETTING_KEYS.WHATSAPP_QUICK_REPLIES, DEFAULTS.whatsapp_quick_replies),

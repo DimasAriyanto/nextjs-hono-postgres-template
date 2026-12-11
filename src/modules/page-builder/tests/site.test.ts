@@ -140,3 +140,28 @@ test('navigation, SEO and appearance have their own permissions', async () => {
 	assert.equal((await call('GET', '/seo', undefined, editor)).status, 403);
 	assert.equal((await call('GET', '/site/theme', undefined, editor)).status, 403);
 });
+
+test('short texts follow the language, with the default one for what is left blank', async () => {
+	await ok('PUT', '/settings', { description: 'Deskripsi', translations: { description: { en: 'Description' } } });
+	await ok('PUT', '/site/information', { ...DEFAULT_INFORMATION, tagline: 'Slogan', taglineTranslations: { en: 'Motto' } });
+	await ok('PUT', '/site/theme', {
+		...DEFAULT_THEME,
+		headerButtons: [{ id: 'b1', label: 'Daftar', labels: { en: 'Register' }, url: '/contact', newTab: false, variant: 'default', size: 'sm', icon: '' }],
+		copyrightText: 'Hak cipta',
+		copyrightTranslations: { en: '' },
+	});
+
+	const texts = async (locale: string) => {
+		const site = await chrome(locale);
+		const settings = await ok('GET', `/settings?locale=${locale}`);
+
+		return [settings.description, site.header.tagline, site.footer.tagline, site.header.buttons[0].label, site.footer.copyrightText];
+	};
+
+	assert.deepEqual(await texts('id'), ['Deskripsi', 'Slogan', 'Slogan', 'Daftar', 'Hak cipta']);
+	assert.deepEqual(await texts('en'), ['Description', 'Motto', 'Motto', 'Register', 'Hak cipta']);
+	// The labels of the other languages stay on the server
+	assert.equal('labels' in (await chrome('en')).header.buttons[0], false);
+	// Without a language, the admin gets the main text
+	assert.equal((await ok('GET', '/settings')).description, 'Deskripsi');
+});

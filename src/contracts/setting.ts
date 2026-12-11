@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CONTENT_LOCALES } from '@/i18n/config';
+import { CONTENT_LOCALES, type TContentLocale } from '@/i18n/config';
 
 export { CONTENT_LOCALES, DEFAULT_CONTENT_LOCALE, type TContentLocale, isContentLocale } from '@/i18n/config';
 
@@ -79,6 +79,8 @@ export const SETTING_KEY_GROUP_MAP: Record<TSettingKey, TSettingGroup> = {
 
 /** Keys that are stored per content locale (see `AppSettingsTable.locale`) instead of a single global row. */
 export const TRANSLATABLE_SETTING_KEYS = [
+	// Also has a global row: the text of the default language
+	SETTING_KEYS.DESCRIPTION,
 	SETTING_KEYS.WHATSAPP_WELCOME_MESSAGE,
 	SETTING_KEYS.WHATSAPP_GREETINGS,
 	SETTING_KEYS.WHATSAPP_QUICK_REPLIES,
@@ -130,6 +132,7 @@ export function extractMapsEmbedUrl(value: string): string {
  * supported locale, partial (a locale can be left untranslated).
  */
 export const settingTranslationsSchema = z.object({
+	description: z.partialRecord(z.enum(CONTENT_LOCALES), z.string()).optional(),
 	whatsapp_welcome_message: z.record(z.enum(CONTENT_LOCALES), z.string().nullable()).optional(),
 	whatsapp_greetings: z.record(z.enum(CONTENT_LOCALES), z.array(z.string())).optional(),
 	whatsapp_quick_replies: z.record(z.enum(CONTENT_LOCALES), z.array(z.string())).optional(),
@@ -167,6 +170,21 @@ export const updateSettingSchema = z.object({
 });
 
 export type TUpdateSettingRequest = z.infer<typeof updateSettingSchema>;
+
+/**
+ * For a text kept once for the default language, with optional versions for the others.
+ * A language left blank reads the default one.
+ */
+export function translatedText(
+	base: string,
+	translations: Partial<Record<TContentLocale, string>> | undefined,
+	locale: string,
+	defaultLocale: TContentLocale,
+): string {
+	if (locale === defaultLocale) return base;
+
+	return translations?.[locale as TContentLocale]?.trim() || base;
+}
 
 // ============================================
 // RESPONSE SCHEMAS
