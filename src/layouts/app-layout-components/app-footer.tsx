@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { Mail, MapPin, Phone } from 'lucide-react';
+import { Mail, MapPin, MessageCircle, Phone, Smartphone } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/icon';
 import { getSocialPlatform } from '@/components/social-platforms';
@@ -12,6 +12,11 @@ interface AppFooterProps {
 	settings?: TSetting;
 	site?: TSiteFooter;
 }
+
+const PHONE_ICONS = { phone: Phone, mobile: Smartphone, whatsapp: MessageCircle };
+
+// Digits and the leading plus are what a phone link understands
+const dial = (number: string) => number.replace(/[^0-9+]/g, '');
 
 const COLUMNS = ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-2 sm:grid-cols-3', 'grid-cols-2 sm:grid-cols-4'];
 
@@ -54,7 +59,8 @@ export const AppFooter = ({ settings, site }: AppFooterProps) => {
 		</div>
 	);
 
-	const hasContact = !!(settings?.contact_email || settings?.contact_phone || address);
+	const phones = site?.phones ?? [];
+	const hasContact = !!(settings?.contact_email || settings?.contact_phone || phones.length || address);
 	const contact = hasContact && (
 		<ul className={cn('space-y-2 text-sm text-muted-foreground', centered && 'flex flex-wrap justify-center gap-x-6 gap-y-2 space-y-0')}>
 			{settings?.contact_email && (
@@ -66,9 +72,28 @@ export const AppFooter = ({ settings, site }: AppFooterProps) => {
 			{settings?.contact_phone && (
 				<li className="flex items-center gap-2">
 					<Phone className="text-primary size-4 shrink-0" />
-					<a href={`tel:${settings.contact_phone}`} className="hover:text-foreground transition-colors">{settings.contact_phone}</a>
+					<a href={`tel:${settings.contact_phone}`} className="hover:text-foreground transition-colors">
+						{settings.contact_phone}
+						{site?.phoneExtension && ` ext. ${site.phoneExtension}`}
+					</a>
 				</li>
 			)}
+			{phones.map((phone) => {
+				const PhoneIcon = PHONE_ICONS[phone.kind];
+
+				return (
+					<li key={phone.kind} className="flex items-center gap-2">
+						<PhoneIcon className="text-primary size-4 shrink-0" />
+						<a
+							href={phone.kind === 'whatsapp' ? `https://wa.me/${dial(phone.number).replace(/^\+/, '').replace(/^0/, '62')}` : `tel:${dial(phone.number)}`}
+							className="hover:text-foreground transition-colors"
+						>
+							{phone.number}
+							{phone.extension && ` ext. ${phone.extension}`}
+						</a>
+					</li>
+				);
+			})}
 			{address && (
 				<li className="flex items-start gap-2">
 					<MapPin className="text-primary size-4 shrink-0 mt-0.5" />

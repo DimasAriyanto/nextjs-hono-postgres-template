@@ -15,9 +15,11 @@ interface AppLayoutProps extends PropsWithChildren {
 	/** From a module; without them the built-in header and footer show */
 	header?: TSiteHeader;
 	footer?: TSiteFooter;
+	/** Overrides the number of the chat button */
+	whatsapp?: string;
 }
 
-export const AppLayout = ({ children, settings, header, footer, ...props }: AppLayoutProps) => {
+export const AppLayout = ({ children, settings, header, footer, whatsapp, ...props }: AppLayoutProps) => {
 	return (
 		<ErrorBoundaries ErrorContent={ErrorScreen}>
 			<div className="flex min-h-screen flex-col">
@@ -31,7 +33,7 @@ export const AppLayout = ({ children, settings, header, footer, ...props }: AppL
 
 				<WhatsAppButton
 					enabled={settings.whatsapp_enabled}
-					phone={settings.contact_phone}
+					phone={whatsapp || settings.contact_phone}
 					name={settings.app_name}
 					welcomeMessage={settings.whatsapp_welcome_message || undefined}
 					greetings={settings.whatsapp_greetings?.length ? settings.whatsapp_greetings : undefined}

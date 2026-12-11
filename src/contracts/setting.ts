@@ -116,6 +116,10 @@ export const businessHourSchema = z.object({
 export type TBusinessHour = z.infer<typeof businessHourSchema>;
 
 /** Accepts either a raw Maps embed URL or a full `<iframe>` snippet copy-pasted from Google Maps and returns just the URL. */
+export function isEmbeddableMapsUrl(url: string): boolean {
+	return url.startsWith('https://') && (url.includes('/maps/embed') || url.includes('output=embed'));
+}
+
 export function extractMapsEmbedUrl(value: string): string {
 	const match = value.match(/src=["']([^"']+)["']/i);
 	return (match ? match[1] : value).trim();

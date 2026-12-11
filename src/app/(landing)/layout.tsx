@@ -47,7 +47,7 @@ export default async function RootLayout({
 	return (
 		<NextIntlClientProvider>
 			{styles && <style dangerouslySetInnerHTML={{ __html: styles }} />}
-			<AppLayout settings={settings} header={site?.header} footer={site?.footer}>
+			<AppLayout settings={settings} header={site?.header} footer={site?.footer} whatsapp={site?.whatsapp}>
 				{children}
 			</AppLayout>
 		</NextIntlClientProvider>
