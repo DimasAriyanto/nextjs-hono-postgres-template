@@ -11,6 +11,7 @@
     "secret:generate": "npx tsx src/server/scripts/generate-secret.ts",
     "db:generate": "npx drizzle-kit generate",
     "db:migrate": "npx tsx src/server/databases/migrate.ts",
+    "module:new": "npx tsx scripts/modules.ts new",
     "module:sync": "npx tsx scripts/modules.ts sync",
     "module:list": "npx tsx scripts/modules.ts list",
     "module:add": "npx tsx scripts/modules.ts add",

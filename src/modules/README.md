@@ -6,6 +6,7 @@ Each folder here is one installed module. Uninstalled modules wait in `module-st
 
 | Command | What it does |
 |---|---|
+| `npm run module:new <name>` | Scaffold a module that already works: table, API, screen, permissions, menu and tests. `-- --plural=<name>` if adding "s" is wrong |
 | `npm run module:list` | Show installed and available modules |
 | `npm run module:add <name>` | Move a module and its dependencies from the store, then sync |
 | `npm run module:remove <name>` | Move a module back to the store, then sync |
@@ -13,6 +14,9 @@ Each folder here is one installed module. Uninstalled modules wait in `module-st
 | `npm run db:sync-permissions` | Insert missing permission keys into the database |
 | `npm run db:seed:demo` | Fill empty modules with demo data (local databases only, unless `-- --allow-remote`). With page-builder this also creates the about, privacy policy and terms pages the footer links to |
 | `npm test` | Run all tests on a throwaway Postgres; `npm test -- rental` runs matching files only |
+
+A new module manages records with a name, a description and an active flag. Change the fields in `server/schema.ts`,
+`contracts.ts`, the service and the form. The files it starts from are in `scripts/module-template/`.
 
 After `module:add`: `db:generate`, review the SQL, `db:migrate`, `db:sync-permissions`.
 After `module:remove`: `db:generate` produces `DROP TABLE` statements, which delete data. Review before migrating.
