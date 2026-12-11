@@ -179,3 +179,30 @@ test('a category in another language brings the translated posts and addresses w
 	const agenda = await category('Agenda Kota', { slug: 'agenda-kota' });
 	assert.equal((await category('City', { locale: 'en', slug: 'agenda-kota' })).translation_group, agenda.translation_group);
 });
+
+test('an album and its other language are one entry, with an address each', async () => {
+	const fields = { status: 'published', items: [picture] };
+	const album = await ok('POST', '/albums', { ...fields, title: 'Pentas', locale: 'id' });
+	const copy = await ok('POST', '/albums', { ...fields, title: 'Show', locale: 'en', status: 'draft', translation_of: album.id });
+	assert.equal(copy.translation_group, album.translation_group);
+	await fails('POST', '/albums', { ...fields, title: 'Other', locale: 'en', translation_of: album.id }, 400, /already has a version/);
+	await fails('PUT', `/albums/${copy.id}`, { locale: 'id' }, 400, /already has a version/);
+
+	const listed = await ok('GET', '/albums?search=pentas');
+	assert.deepEqual([listed.length, listed[0].translations.map((item: { locale: string }) => item.locale)], [1, ['en', 'id']]);
+
+	const open = async (slug: string, locale: string) => (await call('GET', `/albums/public/slug/${slug}?locale=${locale}`)).data.slug;
+	// A draft translation is not offered yet
+	assert.equal(await open('pentas', 'en'), 'pentas');
+	await ok('PUT', `/albums/${copy.id}`, { status: 'published' });
+	assert.deepEqual([await open('pentas', 'en'), await open('show', 'id')], ['show', 'pentas']);
+
+	// A block of a translated page shows the album of its language
+	const page = await ok('POST', '/pages', { title: 'Show page', locale: 'en', is_home: false });
+	const block = createBlockSection('album');
+	(block.block as { album_id: string }).album_id = album.id;
+	await ok('PUT', `/pages/${page.id}/document`, { revision: page.revision, document: { sections: [block] } });
+	await ok('POST', `/pages/${page.id}/publish`);
+	const shown = (await call('GET', `/pages/public/slug/${page.slug}?locale=en`)).data.blocks;
+	assert.equal(Object.values(shown as Record<string, { collection: { slug: string } }>)[0].collection.slug, 'show');
+});

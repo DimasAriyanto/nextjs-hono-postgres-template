@@ -5,6 +5,7 @@ import {
 	informationSchema,
 	menuReferenceQuerySchema,
 	saveMenuItemsSchema,
+	translateMenuGroupSchema,
 	saveSeoSchema,
 	themeSchema,
 	updateMenuGroupSchema,
@@ -41,6 +42,12 @@ export const menusController = {
 
 	async saveItems(c: Context) {
 		return response.ok(c, await menuService.saveItems(paramId(c), await body(c, saveMenuItemsSchema), userId(c)), 'Menu saved');
+	},
+
+	async translate(c: Context) {
+		const { locale } = await body(c, translateMenuGroupSchema);
+
+		return response.created(c, await menuService.createTranslation(paramId(c), locale, userId(c)), 'Menu group created');
 	},
 
 	async delete(c: Context) {

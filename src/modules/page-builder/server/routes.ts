@@ -25,6 +25,7 @@ import {
 	informationRequest,
 	menuReferenceQuery,
 	saveMenuItemsRequest,
+	translateMenuGroupRequest,
 	saveSeoRequest,
 	siteQuery,
 	themeRequest,
@@ -48,6 +49,7 @@ export const menusRoutes = new Hono()
 	.post('/', auth, navigation.manage, createMenuGroupRequest, menusController.create)
 	.put('/:id', auth, navigation.manage, pageIdParam, updateMenuGroupRequest, menusController.update)
 	.put('/:id/items', auth, navigation.manage, pageIdParam, saveMenuItemsRequest, menusController.saveItems)
+	.post('/:id/translations', auth, navigation.manage, pageIdParam, translateMenuGroupRequest, menusController.translate)
 	.delete('/:id', auth, navigation.manage, pageIdParam, menusController.delete);
 
 export const seoRoutes = new Hono()

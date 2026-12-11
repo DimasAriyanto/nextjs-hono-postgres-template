@@ -12,37 +12,46 @@ import { Textarea } from '@/components/ui/textarea';
 import { DEFAULT_CONTENT_LOCALE, type TContentLocale } from '@/contracts';
 import { slugify } from '@/libs/string';
 import { getErrorMessage, toastMutationError } from '@/libs/toast';
-import { CONTENT_STATUSES, createCollectionSchema, type TCollection, type TCollectionItem, type TContentStatus } from '@/modules/page-builder/contracts';
+import { CONTENT_STATUSES, createCollectionSchema, type TCollectionEntry, type TCollectionItem, type TContentStatus } from '@/modules/page-builder/contracts';
 import * as contentApi from '@/modules/page-builder/ui/apis/content.api';
 import { useCan, useContentMutation } from '@/modules/page-builder/ui/hooks/use-content';
 import { MediaPicker } from '../media/media-picker';
-import { LocaleField } from '../shared';
+import { LOCALE_LABELS, LocaleField } from '../shared';
 
 interface CollectionFormProps {
 	kind: contentApi.TCollectionKind;
 	/** `null` creates one */
-	collection: TCollection | null;
+	collection: TCollectionEntry | null;
+	/** A new collection that is another language of this one, starting as its copy */
+	translation?: { source: TCollectionEntry; locale: TContentLocale };
 	onClose: () => void;
 }
 
-export function CollectionForm({ kind, collection, onClose }: CollectionFormProps) {
+export function CollectionForm({ kind, collection, translation, onClose }: CollectionFormProps) {
 	const isAlbum = kind === 'albums';
 	const noun = isAlbum ? 'album' : 'download collection';
 	const hasLibrary = useCan('menu.media.view');
-	const [values, setValues] = useState({
-		title: collection?.title ?? '',
-		slug: collection?.slug ?? '',
-		locale: (collection?.locale ?? DEFAULT_CONTENT_LOCALE) as TContentLocale,
-		status: (collection?.status ?? 'draft') as TContentStatus,
-		subtitle: collection?.subtitle ?? '',
-		description: collection?.description ?? '',
-		activity_date: collection?.activity_date ?? '',
-		location: collection?.location ?? '',
-		items: collection?.items ?? ([] as TCollectionItem[]),
+	const source = translation?.source;
+	const [values, setValues] = useState(() => {
+		const from = collection ?? source;
+
+		return {
+			title: from?.title ?? '',
+			// A translated title makes its own address
+			slug: collection?.slug ?? '',
+			locale: (collection?.locale ?? translation?.locale ?? DEFAULT_CONTENT_LOCALE) as TContentLocale,
+			// A copy stays a draft until it is translated
+			status: (collection?.status ?? 'draft') as TContentStatus,
+			subtitle: from?.subtitle ?? '',
+			description: from?.description ?? '',
+			activity_date: from?.activity_date ?? '',
+			location: from?.location ?? '',
+			items: from?.items ?? ([] as TCollectionItem[]),
+		};
 	});
 	const [error, setError] = useState('');
 	const save = useContentMutation('collections', (data: typeof values) =>
-		collection ? contentApi.updateCollection(kind, collection.id, data) : contentApi.createCollection(kind, data),
+		collection ? contentApi.updateCollection(kind, collection.id, data) : contentApi.createCollection(kind, { ...data, translation_of: source?.id }),
 	);
 
 	const set = <K extends keyof typeof values>(key: K, value: (typeof values)[K]) => {
@@ -78,8 +87,10 @@ export function CollectionForm({ kind, collection, onClose }: CollectionFormProp
 		<Dialog open onOpenChange={(open) => !open && onClose()}>
 			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
 				<DialogHeader>
-					<DialogTitle>{collection ? `Edit ${noun}` : `Create ${noun}`}</DialogTitle>
-					<DialogDescription>{isAlbum ? 'Pictures from an activity, taken from the media library.' : 'Documents visitors can download.'}</DialogDescription>
+					<DialogTitle>{collection ? `Edit ${noun}` : translation ? `Add the ${LOCALE_LABELS[translation.locale]} version` : `Create ${noun}`}</DialogTitle>
+					<DialogDescription>
+						{source ? `A copy of “${source.title}” to translate.` : isAlbum ? 'Pictures from an activity, taken from the media library.' : 'Documents visitors can download.'}
+					</DialogDescription>
 				</DialogHeader>
 				<form onSubmit={submit} noValidate className="grid gap-4">
 					<div className="grid gap-4 sm:grid-cols-2">
@@ -91,7 +102,7 @@ export function CollectionForm({ kind, collection, onClose }: CollectionFormProp
 							<Label htmlFor="slug">Address</Label>
 							<Input id="slug" value={values.slug} placeholder={slugify(values.title) || 'made-from-the-title'} onChange={(e) => set('slug', e.target.value)} />
 						</div>
-						<LocaleField value={values.locale} onChange={(locale) => set('locale', locale)} />
+						{!translation && <LocaleField value={values.locale} onChange={(locale) => set('locale', locale)} />}
 						<div className="grid gap-2">
 							<Label htmlFor="status">Status</Label>
 							<Select value={values.status} onValueChange={(status) => set('status', status as TContentStatus)}>

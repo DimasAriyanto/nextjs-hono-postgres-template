@@ -1,22 +1,24 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { parseAsInteger, useQueryState } from 'nuqs';
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy';
-import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataTable } from '@/components/data-table';
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header';
 import { DataTableFacetedFilter } from '@/components/data-table/data-table-faceted-filter';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { StatusBadge } from '@/components/ui/status-badge';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { CONTENT_LOCALES, type TContentLocale } from '@/contracts';
 import dayjs from '@/libs/dayjs';
 import { toastMutationError } from '@/libs/toast';
-import { CONTENT_STATUSES, type TCollection } from '@/modules/page-builder/contracts';
+import { CONTENT_STATUSES, type TCollection, type TCollectionEntry } from '@/modules/page-builder/contracts';
 import * as contentApi from '@/modules/page-builder/ui/apis/content.api';
 import { useCan, useCollections, useContentMutation } from '@/modules/page-builder/ui/hooks/use-content';
-import { DeleteDialog } from '../shared';
+import { LanguageMarks } from '../language-marks';
+import { DeleteDialog, LOCALE_LABELS } from '../shared';
 import { CollectionForm } from './collection-form';
 
 const KINDS = {
@@ -38,11 +40,15 @@ const KINDS = {
 	},
 } as const;
 
+const STATUS_DOT = { published: 'bg-green-500', draft: 'bg-amber-500', archived: 'bg-muted-foreground' };
+
+type TEditing = { collection: TCollectionEntry | null; translation?: { source: TCollectionEntry; locale: TContentLocale } };
+
 export function CollectionListWrapper({ kind }: { kind: contentApi.TCollectionKind }) {
 	const text = KINDS[kind];
 	const canManage = useCan(text.permission);
-	const [editing, setEditing] = useState<TCollection | null | undefined>(undefined);
-	const [deleteTarget, setDeleteTarget] = useState<TCollection | null>(null);
+	const [editing, setEditing] = useState<TEditing | null>(null);
+	const [deleteTarget, setDeleteTarget] = useState<TCollectionEntry | null>(null);
 	const [keywords] = useQueryState('keywords');
 	const [status] = useQueryState('status');
 	const [page] = useQueryState('page', parseAsInteger.withDefault(1));
@@ -64,14 +70,19 @@ export function CollectionListWrapper({ kind }: { kind: contentApi.TCollectionKi
 		},
 		{ id: 'items', header: text.items, cell: ({ row }) => <span className="text-sm">{row.original.items.length}</span> },
 		{
-			accessorKey: 'locale',
-			header: ({ column }) => <DataTableColumnHeader column={column} title="Language" />,
-			cell: ({ row }) => <span className="text-sm uppercase">{row.original.locale}</span>,
-		},
-		{
-			accessorKey: 'status',
-			header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
-			cell: ({ row }) => <StatusBadge status={row.original.status} />,
+			id: 'languages',
+			header: 'Languages',
+			enableSorting: false,
+			cell: ({ row }) => (
+				<LanguageMarks
+					versions={row.original.translations}
+					canManage={canManage}
+					dot={(version) => STATUS_DOT[version.status]}
+					describe={(version) => `${version.status}: ${version.title}`}
+					onOpen={(version) => setEditing({ collection: version })}
+					onCreate={(locale) => setEditing({ collection: null, translation: { source: row.original, locale } })}
+				/>
+			),
 		},
 		{
 			accessorKey: 'updated_at',
@@ -83,25 +94,41 @@ export function CollectionListWrapper({ kind }: { kind: contentApi.TCollectionKi
 			header: 'Actions',
 			enableSorting: false,
 			cell: ({ row }) => (
-				<div className="flex items-center gap-1">
-					{canManage && (
-						<Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => setEditing(row.original)} title="Edit" aria-label="Edit">
-							<Pencil className="size-4" />
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label={`Actions for ${row.original.title}`} title="Actions">
+							<MoreHorizontal className="size-4" />
 						</Button>
-					)}
-					{row.original.status === 'published' && (
-						<Button variant="ghost" size="sm" className="h-8 w-8 p-0" asChild title="Open" aria-label="Open">
-							<a href={`${text.path}/${row.original.slug}`} target="_blank" rel="noopener noreferrer">
-								<ExternalLink className="size-4" />
-							</a>
-						</Button>
-					)}
-					{canManage && (
-						<Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-red-500 hover:text-red-700" onClick={() => setDeleteTarget(row.original)} title="Delete" aria-label="Delete">
-							<Trash2 className="size-4" />
-						</Button>
-					)}
-				</div>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="end" className="w-44">
+						{CONTENT_LOCALES.flatMap((locale) => row.original.translations.find((item) => item.locale === locale) ?? []).map((version, index) => (
+							<Fragment key={version.id}>
+								{index > 0 && <DropdownMenuSeparator />}
+								<DropdownMenuLabel className="text-muted-foreground text-xs">{LOCALE_LABELS[version.locale as TContentLocale]}</DropdownMenuLabel>
+								{canManage && (
+									<DropdownMenuItem onSelect={() => setEditing({ collection: version })}>
+										<Pencil />
+										Edit
+									</DropdownMenuItem>
+								)}
+								{version.status === 'published' && (
+									<DropdownMenuItem asChild>
+										<a href={`${text.path}/${version.slug}`} target="_blank" rel="noopener noreferrer">
+											<ExternalLink />
+											Open
+										</a>
+									</DropdownMenuItem>
+								)}
+								{canManage && (
+									<DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setDeleteTarget(version)}>
+										<Trash2 />
+										Delete
+									</DropdownMenuItem>
+								)}
+							</Fragment>
+						))}
+					</DropdownMenuContent>
+				</DropdownMenu>
 			),
 		},
 	];
@@ -111,7 +138,7 @@ export function CollectionListWrapper({ kind }: { kind: contentApi.TCollectionKi
 	);
 
 	const Actions = () => (
-		<Button onClick={() => setEditing(null)} size="sm">
+		<Button onClick={() => setEditing({ collection: null })} size="sm">
 			<Plus className="mr-2 h-4 w-4" />
 			Add {text.noun}
 		</Button>
@@ -135,11 +162,11 @@ export function CollectionListWrapper({ kind }: { kind: contentApi.TCollectionKi
 				isLoading={isLoading}
 			/>
 
-			{editing !== undefined && <CollectionForm kind={kind} collection={editing} onClose={() => setEditing(undefined)} />}
+			{editing && <CollectionForm kind={kind} {...editing} onClose={() => setEditing(null)} />}
 
 			<DeleteDialog
 				title={`Delete ${text.noun.toLowerCase()}`}
-				target={deleteTarget?.title ?? null}
+				target={deleteTarget ? `${deleteTarget.title} (${LOCALE_LABELS[deleteTarget.locale as TContentLocale]})` : null}
 				description="the files stay in the media library. This cannot be undone."
 				busy={remove.isPending}
 				onClose={() => setDeleteTarget(null)}

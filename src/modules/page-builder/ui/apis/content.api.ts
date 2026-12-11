@@ -2,6 +2,7 @@ import { ApiError, client, handleResponse } from '@/libs/api';
 import type {
 	TCategory,
 	TCollection,
+	TCollectionEntry,
 	TCreateAssetRequest,
 	TCreateCategoryRequest,
 	TCreateCollectionRequest,
@@ -48,9 +49,9 @@ export const deleteCategory = (id: string) => handleResponse<null>(categories()[
 export const getCollections = (kind: TCollectionKind, params: { page?: number; limit?: number; search?: string; status?: string }) =>
 	handleResponse<TCollection[]>(collections(kind).$get({ query: query(params) }));
 export const createCollection = (kind: TCollectionKind, json: TCreateCollectionRequest) =>
-	handleResponse<TCollection>(collections(kind).$post({ json }));
+	handleResponse<TCollectionEntry>(collections(kind).$post({ json }));
 export const updateCollection = (kind: TCollectionKind, id: string, json: TUpdateCollectionRequest) =>
-	handleResponse<TCollection>(collections(kind)[':id'].$put({ param: { id }, json } as TWithJson<TUpdateCollectionRequest>));
+	handleResponse<TCollectionEntry>(collections(kind)[':id'].$put({ param: { id }, json } as TWithJson<TUpdateCollectionRequest>));
 export const deleteCollection = (kind: TCollectionKind, id: string) => handleResponse<null>(collections(kind)[':id'].$delete({ param: { id } }));
 
 // ---------- media library ----------
@@ -102,8 +103,8 @@ export async function getPublicCollections(kind: TCollectionKind, locale: TConte
 	return (await handleResponse<TPublicCollection[]>(collections(kind).public.$get(args))).data;
 }
 
-export function getPublicCollection(kind: TCollectionKind, slug: string, locale: TContentLocale) {
-	const args = { param: { slug }, query: { locale } } as { param: { slug: string } };
+export function getPublicCollection(kind: TCollectionKind, slug: string, locale?: TContentLocale) {
+	const args = { param: { slug }, query: locale ? { locale } : {} } as { param: { slug: string } };
 
 	return orNull(handleResponse<TPublicCollection>(collections(kind).public.slug[':slug'].$get(args)));
 }

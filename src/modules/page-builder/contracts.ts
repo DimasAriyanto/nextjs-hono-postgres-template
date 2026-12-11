@@ -315,12 +315,16 @@ const collectionFields = {
 	items: z.array(collectionItemSchema).max(200),
 };
 
-export const createCollectionSchema = z.object(collectionFields);
+export const createCollectionSchema = z.object({
+	...collectionFields,
+	/** The collection this one is the other language of */
+	translation_of: z.string().uuid().optional(),
+});
 export type TCreateCollectionRequest = z.infer<typeof createCollectionSchema>;
 export const updateCollectionSchema = z.object(collectionFields).partial();
 export type TUpdateCollectionRequest = z.infer<typeof updateCollectionSchema>;
 
-export type TCollection = {
+export type TCollectionEntry = {
 	id: string;
 	locale: string;
 	title: string;
@@ -333,6 +337,9 @@ export type TCollection = {
 	items: TCollectionItem[];
 	updated_at: string;
 };
+
+/** A collection in the list: one of its languages, with all of them */
+export type TCollection = TCollectionEntry & { translations: TCollectionEntry[] };
 
 export const folderSchema = z.object({ name: z.string().trim().min(1, 'Name is required').max(120), parent_id: optionalId });
 export type TFolderRequest = z.infer<typeof folderSchema>;
@@ -379,7 +386,7 @@ export type TPostCard = {
 	category: { name: string; slug: string } | null;
 };
 
-export type TPublicCollection = Omit<TCollection, 'status' | 'updated_at'>;
+export type TPublicCollection = Omit<TCollectionEntry, 'status' | 'updated_at'>;
 
 /** What each such block of a document shows, by section ID */
 export type TBlockData = Record<string, { posts: TPostCard[] } | { collection: TPublicCollection }>;

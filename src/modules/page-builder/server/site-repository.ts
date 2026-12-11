@@ -70,14 +70,14 @@ export const targetRepository = {
 	/** Every page and post a menu or SEO entry can point at, published or not */
 	entries() {
 		return db
-			.select({ id: PagesTable.id, type: PagesTable.type, locale: PagesTable.locale, title: PagesTable.title, slug: PagesTable.slug, is_home: PagesTable.is_home })
+			.select({ id: PagesTable.id, translation_group: PagesTable.translation_group, type: PagesTable.type, locale: PagesTable.locale, title: PagesTable.title, slug: PagesTable.slug, is_home: PagesTable.is_home })
 			.from(PagesTable)
 			.orderBy(asc(PagesTable.title));
 	},
 
 	liveEntries() {
 		return db
-			.select({ id: PagesTable.id, type: PagesTable.type, locale: PagesTable.locale, slug: PagesTable.slug, is_home: PagesTable.is_home, updated_at: PagesTable.updated_at })
+			.select({ id: PagesTable.id, translation_group: PagesTable.translation_group, type: PagesTable.type, locale: PagesTable.locale, slug: PagesTable.slug, is_home: PagesTable.is_home, updated_at: PagesTable.updated_at })
 			.from(PagesTable)
 			.where(live())
 			.orderBy(desc(PagesTable.updated_at));

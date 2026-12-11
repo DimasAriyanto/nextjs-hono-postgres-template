@@ -32,7 +32,10 @@ function CollectionFields({ block, onChange }: { block: TBlockOf<'album' | 'down
 	const isAlbum = block.type === 'album';
 	const { data } = useCollections(isAlbum ? 'albums' : 'downloads', { limit: 100, status: 'published' });
 	const chosen = isAlbum ? block.album_id : block.collection_id;
-	const options: [string, string][] = (data?.data ?? []).map((item) => [item.id, `${item.title} (${item.locale.toUpperCase()})`]);
+	const options: [string, string][] = (data?.data ?? [])
+		.flatMap((item) => item.translations)
+		.filter((item) => item.status === 'published')
+		.map((item) => [item.id, `${item.title} (${item.locale.toUpperCase()})`]);
 
 	const choose = (value: string) => {
 		const id = value === NONE ? '' : value;

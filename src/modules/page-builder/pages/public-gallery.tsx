@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
-import { getContentLocale } from '@/features/setting/apis/get-content-locale';
+import { notFound, redirect } from 'next/navigation';
+import { getChosenLocale } from '@/features/setting/apis/get-chosen-locale';
 import { getPublicCollection } from '@/modules/page-builder/ui/apis/content.api';
 import { AlbumPictures, formatDay } from '@/modules/page-builder/ui/components/render/content';
 import { PublicShell } from '@/modules/page-builder/ui/components/site/public-shell';
@@ -9,7 +9,7 @@ import { PublicShell } from '@/modules/page-builder/ui/components/site/public-sh
 type TProps = { params: Promise<{ slug: string }> };
 
 // Shared by the metadata and the page, so one visit asks the API once
-const loadCollection = cache(async (slug: string) => getPublicCollection('albums', slug, await getContentLocale()));
+const loadCollection = cache(async (slug: string) => getPublicCollection('albums', slug, await getChosenLocale()));
 
 export async function generateMetadata({ params }: TProps): Promise<Metadata> {
 	const item = await loadCollection((await params).slug);
@@ -19,8 +19,11 @@ export async function generateMetadata({ params }: TProps): Promise<Metadata> {
 }
 
 export default async function PublicGalleryPage({ params }: TProps) {
-	const item = await loadCollection((await params).slug);
+	const { slug } = await params;
+	const item = await loadCollection(slug);
 	if (!item) notFound();
+	// The version in the visitor's language lives elsewhere
+	if (item.slug !== slug) redirect(`/galleries/${item.slug}`);
 
 	return (
 		<PublicShell title={item.title} intro={item.subtitle}>

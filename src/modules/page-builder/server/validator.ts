@@ -22,6 +22,7 @@ import {
 	informationSchema,
 	menuReferenceQuerySchema,
 	saveMenuItemsSchema,
+	translateMenuGroupSchema,
 	saveSeoSchema,
 	siteQuerySchema,
 	themeSchema,
@@ -49,6 +50,7 @@ export const pageIdParam = validateParam(idParamSchema);
 export const createMenuGroupRequest = validateJson(createMenuGroupSchema);
 export const updateMenuGroupRequest = validateJson(updateMenuGroupSchema);
 export const saveMenuItemsRequest = validateJson(saveMenuItemsSchema);
+export const translateMenuGroupRequest = validateJson(translateMenuGroupSchema);
 export const menuReferenceQuery = validateQuery(menuReferenceQuerySchema);
 export const saveSeoRequest = validateJson(saveSeoSchema);
 export const themeRequest = validateJson(themeSchema);
